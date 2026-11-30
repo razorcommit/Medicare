@@ -398,7 +398,7 @@ public class PenyimpananDatabase {
 
                 // Simpan Counters
                 try (PreparedStatement ps = conn.prepareStatement(
-                        "INSERT INTO counters (kunci, nilai) VALUES (?, ?) ON CONFLICT(kunci) DO UPDATE SET nilai=excluded.nilai")) {
+                        "INSERT INTO counters (kunci, nilai) VALUES (?, ?) ON CONFLICT(kunci) DO UPDATE SET nilai=MAX(counters.nilai, excluded.nilai)")) {
                     ps.setString(1, "counter_rm");
                     ps.setInt(2, data.getCounterRM());
                     ps.addBatch();

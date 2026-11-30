@@ -149,14 +149,7 @@ public class AdminPanel extends JPanel implements Refreshable {
         boolean bpjs = rbBpjs.isSelected();
         String noBpjs = tfBpjs.getText().trim();
 
-        if (nama.isEmpty() || nik.isEmpty() || keluhan.isEmpty() || tfAlamat.getText().trim().isEmpty()) {
-            UiUtil.warn(this, "Nama, alamat, NIK, dan keluhan wajib diisi.");
-            return;
-        }
-        if (!nik.matches("\\d{16}")) { UiUtil.warn(this, "NIK harus 16 digit angka."); return; }
         String hp = tfHp.getText().trim();
-        if (!hp.isEmpty() && !hp.matches("\\d{8,15}")) { UiUtil.warn(this, "No. HP harus 8-15 digit angka."); return; }
-        if (bpjs && !noBpjs.matches("\\d{13}")) { UiUtil.warn(this, "Nomor BPJS harus 13 digit angka."); return; }
         Dokter dokter = (Dokter) cbDokter.getSelectedItem();
         if (dokter == null) { UiUtil.warn(this, "Tidak ada dokter yang bertugas di poli ini hari ini."); return; }
 
@@ -164,7 +157,7 @@ public class AdminPanel extends JPanel implements Refreshable {
         try {
             k = service.daftarPasien(nama, nik, hp, tfAlamat.getText().trim(), keluhan, bpjs, noBpjs,
                     (Poli) cbPoli.getSelectedItem(), dokter);
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | IllegalStateException ex) {
             UiUtil.warn(this, ex.getMessage());
             muatDokter();
             return;

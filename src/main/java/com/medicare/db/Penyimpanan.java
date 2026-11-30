@@ -1,4 +1,6 @@
-package com.medicare.service;
+package com.medicare.db;
+
+import com.medicare.service.DataKlinik;
 
 import java.io.*;
 import java.nio.file.*;
@@ -8,22 +10,22 @@ import java.nio.file.*;
  * Lokasi default: ~/.medicore/medicore-data.dat (bisa diganti dengan -Dmedicore.data=/path/file.dat).
  * Penulisan dilakukan ke file sementara lalu dipindah, sehingga file lama tidak rusak jika proses terhenti di tengah jalan.
  */
-final class Penyimpanan {
+public final class Penyimpanan {
     private final Path file;
 
-    Penyimpanan(Path file) { this.file = file; }
+    public Penyimpanan(Path file) { this.file = file; }
 
-    static Path lokasiDefault() {
+    public static Path lokasiDefault() {
         String custom = System.getProperty("medicore.data");
         if (custom != null && !custom.isBlank()) return Paths.get(custom);
         return Paths.get(System.getProperty("user.home"), ".medicore", "medicore-data.dat");
     }
 
-    Path getFile() { return file; }
+    public Path getFile() { return file; }
 
-    boolean ada() { return Files.exists(file); }
+    public boolean ada() { return Files.exists(file); }
 
-    DataKlinik muat() throws IOException, ClassNotFoundException {
+    public DataKlinik muat() throws IOException, ClassNotFoundException {
         try (ObjectInputStream in = new ObjectInputStream(new BufferedInputStream(Files.newInputStream(file)))) {
             // Hanya kelas MediCare dan tipe dasar Java yang boleh dibaca dari file.
             in.setObjectInputFilter(ObjectInputFilter.Config.createFilter(
@@ -32,7 +34,7 @@ final class Penyimpanan {
         }
     }
 
-    void simpan(DataKlinik data) throws IOException {
+    public void simpan(DataKlinik data) throws IOException {
         Path dir = file.toAbsolutePath().getParent();
         if (dir != null) Files.createDirectories(dir);
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
@@ -47,7 +49,7 @@ final class Penyimpanan {
     }
 
     /** File yang tidak bisa dibaca dipindahkan (bukan dihapus) agar masih bisa diperiksa. */
-    Path amankanFileRusak() throws IOException {
+    public Path amankanFileRusak() throws IOException {
         Path bak = file.resolveSibling(file.getFileName() + ".rusak-" + System.currentTimeMillis());
         Files.move(file, bak, StandardCopyOption.REPLACE_EXISTING);
         return bak;
