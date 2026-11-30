@@ -96,6 +96,18 @@ public final class KoneksiDatabase {
             """);
 
             st.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS riwayat_stok (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    obat_kode TEXT NOT NULL,
+                    jenis TEXT NOT NULL,
+                    jumlah INTEGER NOT NULL,
+                    stok_sesudah INTEGER NOT NULL,
+                    keterangan TEXT,
+                    waktu TEXT NOT NULL
+                );
+            """);
+
+            st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS pasien (
                     no_rekam_medis TEXT PRIMARY KEY,
                     nama TEXT NOT NULL,

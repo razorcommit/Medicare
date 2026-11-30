@@ -22,7 +22,15 @@ public class TransaksiDAO {
      * Menyimpan transaksi pembayaran kasir dan memperbarui status kunjungan secara ATOMIK.
      * Jika salah satu query gagal, seluruh perubahan dibatalkan (rollback).
      */
-    public void simpanTransaksiBayarAtomik(Kunjungan k, Pembayaran p, int counterTransaksi) throws SQLException {
+    public void simpanTransaksiBayarAtomik(Kunjungan k, Pembayaran p, int counterTransaksi) {
+        try {
+            simpanTransaksiBayarAtomikImpl(k, p, counterTransaksi);
+        } catch (SQLException e) {
+            throw new DataAksesException(e.getMessage(), e);
+        }
+    }
+
+    private void simpanTransaksiBayarAtomikImpl(Kunjungan k, Pembayaran p, int counterTransaksi) throws SQLException {
         KoneksiDatabase.inisialisasiSkema();
         Connection conn = null;
         try {
@@ -94,7 +102,15 @@ public class TransaksiDAO {
     /**
      * Penyerahan obat apotek secara ATOMIK: mengurangi stok pada tabel master obat.
      */
-    public void serahkanObatAtomik(Kunjungan k, String namaApoteker) throws SQLException {
+    public void serahkanObatAtomik(Kunjungan k, String namaApoteker) {
+        try {
+            serahkanObatAtomikImpl(k, namaApoteker);
+        } catch (SQLException e) {
+            throw new DataAksesException(e.getMessage(), e);
+        }
+    }
+
+    private void serahkanObatAtomikImpl(Kunjungan k, String namaApoteker) throws SQLException {
         KoneksiDatabase.inisialisasiSkema();
         Connection conn = null;
         try {
@@ -112,6 +128,8 @@ public class TransaksiDAO {
                     if (updated == 0) {
                         throw new SQLException("Gagal mengurangi stok obat " + item.getObat().getNama() + ": stok di database tidak mencukupi!");
                     }
+                    RiwayatStokDAO.catatDenganStok(conn, item.getObat().getKode(), RiwayatStok.Jenis.KELUAR,
+                            item.getJumlah(), "Resep antrean " + k.getNomorAntrean());
                 }
             }
 
@@ -150,7 +168,15 @@ public class TransaksiDAO {
      * FITUR PEMBATALAN / PENGEMBALIAN (VOID / RETURN):
      * Mengubah status transaksi menjadi 'BATAL' dan MENGEMBALIKAN STOK OBAT master secara atomik (commit() & rollback()).
      */
-    public void batalkanTransaksiAtomik(String kodeTransaksi) throws SQLException {
+    public void batalkanTransaksiAtomik(String kodeTransaksi) {
+        try {
+            batalkanTransaksiAtomikImpl(kodeTransaksi);
+        } catch (SQLException e) {
+            throw new DataAksesException(e.getMessage(), e);
+        }
+    }
+
+    private void batalkanTransaksiAtomikImpl(String kodeTransaksi) throws SQLException {
         KoneksiDatabase.inisialisasiSkema();
         Connection conn = null;
         try {
@@ -196,6 +222,8 @@ public class TransaksiDAO {
                             psRestock.setString(2, obatKode);
                             psRestock.executeUpdate();
                         }
+                        RiwayatStokDAO.catatDenganStok(conn, obatKode, RiwayatStok.Jenis.RETUR, jumlah,
+                                "Batal transaksi " + kodeTransaksi);
                     }
                 }
             }
@@ -302,7 +330,15 @@ public class TransaksiDAO {
      * Menggabungkan tabel pembayaran dengan kunjungan, master pasien, dan master dokter
      * sehingga menampilkan Nama Pasien dan Nama Dokter (bukan sekadar ID/kode).
      */
-    public List<Kunjungan> cariRiwayatDenganLike(String keyword) throws SQLException {
+    public List<Kunjungan> cariRiwayatDenganLike(String keyword) {
+        try {
+            return cariRiwayatDenganLikeImpl(keyword);
+        } catch (SQLException e) {
+            throw new DataAksesException(e.getMessage(), e);
+        }
+    }
+
+    private List<Kunjungan> cariRiwayatDenganLikeImpl(String keyword) throws SQLException {
         KoneksiDatabase.inisialisasiSkema();
         List<Kunjungan> hasil = new ArrayList<>();
         String sql = """
@@ -379,7 +415,15 @@ public class TransaksiDAO {
     /**
      * Pencarian Data Kunjungan & Pasien menggunakan query SQL "LIKE" untuk Live Search di Pendaftaran.
      */
-    public List<Kunjungan> cariKunjunganDenganLike(String keyword) throws SQLException {
+    public List<Kunjungan> cariKunjunganDenganLike(String keyword) {
+        try {
+            return cariKunjunganDenganLikeImpl(keyword);
+        } catch (SQLException e) {
+            throw new DataAksesException(e.getMessage(), e);
+        }
+    }
+
+    private List<Kunjungan> cariKunjunganDenganLikeImpl(String keyword) throws SQLException {
         KoneksiDatabase.inisialisasiSkema();
         List<Kunjungan> hasil = new ArrayList<>();
         String sql = """

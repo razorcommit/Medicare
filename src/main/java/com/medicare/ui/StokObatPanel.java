@@ -48,6 +48,8 @@ public class StokObatPanel extends JPanel implements Refreshable {
             service.tambahStok(o, Integer.parseInt(in.trim()));
         } catch (IllegalArgumentException ex) {
             UiUtil.warn(this, "Masukkan angka bulat lebih dari 0.");
+        } catch (IllegalStateException ex) {
+            UiUtil.warn(this, ex.getMessage());
         }
         refresh();
     }
@@ -78,7 +80,7 @@ public class StokObatPanel extends JPanel implements Refreshable {
         if (ok != JOptionPane.YES_OPTION) return;
         try {
             service.hapusObat(o);
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | IllegalStateException ex) {
             UiUtil.warn(this, ex.getMessage());
             return;
         }
@@ -123,7 +125,7 @@ public class StokObatPanel extends JPanel implements Refreshable {
                 if (idx >= 0) { table.setRowSelectionInterval(idx, idx); table.scrollRectToVisible(table.getCellRect(idx, 0, true)); }
                 UiUtil.info(this, o.getNama() + " ditambahkan dengan kode " + o.getKode() + ".");
                 return;
-            } catch (IllegalArgumentException ex) {
+            } catch (IllegalArgumentException | IllegalStateException ex) {
                 UiUtil.warn(this, ex.getMessage());
             }
         }
