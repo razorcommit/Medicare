@@ -4,9 +4,29 @@ import com.medicare.db.DataAksesException;
 import com.medicare.db.TransaksiDAO;
 import com.medicare.model.*;
 
+import com.lowagie.text.Document;
+import com.lowagie.text.DocumentException;
+import com.lowagie.text.Element;
+import com.lowagie.text.Font;
+import com.lowagie.text.FontFactory;
+import com.lowagie.text.PageSize;
+import com.lowagie.text.Paragraph;
+import com.lowagie.text.Phrase;
+import com.lowagie.text.pdf.PdfPCell;
+import com.lowagie.text.pdf.PdfPTable;
+import com.lowagie.text.pdf.PdfWriter;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -184,5 +204,156 @@ public class KasirService {
         double hppObat = totalObat * 0.70;
         double labaKotor = totalOmzet - hppObat;
         return new LabaRugiData(totalTrx, totalOmzet, totalLayanan, totalObat, hppObat, labaKotor, labaKotor);
+    }
+
+    // ---------- Laporan per periode (filter tanggal, ekspor CSV & PDF) ----------
+
+    private static final DateTimeFormatter FORMAT_TANGGAL = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter FORMAT_WAKTU = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
+
+    /** Memastikan periode lengkap dan urutannya benar. Melempar IllegalArgumentException bila tidak valid. */
+    public void validasiPeriode(LocalDate mulai, LocalDate akhir) {
+        if (mulai == null || akhir == null)
+            throw new IllegalArgumentException("Tanggal mulai dan tanggal akhir wajib diisi (format dd/mm/yyyy).");
+        if (mulai.isAfter(akhir))
+            throw new IllegalArgumentException("Tanggal mulai tidak boleh setelah tanggal akhir.");
+    }
+
+    /** Transaksi pada periode tertentu (inklusif), terbaru lebih dulu. DAO bila database aktif, selain itu di memori. */
+    public List<Kunjungan> getRiwayatPeriode(LocalDate mulai, LocalDate akhir) {
+        validasiPeriode(mulai, akhir);
+        if (konteks.menggunakanDatabase()) {
+            try {
+                return transaksiDAO.getByPeriode(mulai, akhir);
+            } catch (DataAksesException e) {
+                System.err.println("Gagal query periode di DAO: " + e.getMessage());
+            }
+        }
+        List<Kunjungan> r = new ArrayList<>();
+        for (Kunjungan k : getRiwayatTransaksi()) {
+            LocalDate t = k.getPembayaran().getWaktu().toLocalDate();
+            if (!t.isBefore(mulai) && !t.isAfter(akhir)) r.add(k);
+        }
+        r.sort(Comparator.comparing((Kunjungan k) -> k.getPembayaran().getWaktu()).reversed());
+        return r;
+    }
+
+    /** Jumlah transaksi dan total omzet pada periode (transaksi BATAL tidak dihitung). */
+    public StatistikTransaksi getRingkasanPeriode(LocalDate mulai, LocalDate akhir) {
+        validasiPeriode(mulai, akhir);
+        if (konteks.menggunakanDatabase()) {
+            return transaksiDAO.getRingkasanPeriode(mulai, akhir);
+        }
+        int total = 0;
+        double omzet = 0;
+        for (Kunjungan k : getRiwayatPeriode(mulai, akhir)) {
+            Pembayaran p = k.getPembayaran();
+            if (p.isBatal()) continue;
+            total++;
+            omzet += p.getTagihan();
+        }
+        return new StatistikTransaksi(total, omzet);
+    }
+
+    /** Ekspor laporan periode ke berkas CSV (UTF-8 dengan BOM agar terbaca benar di Excel). */
+    public void eksporLaporanCsv(LocalDate mulai, LocalDate akhir, File berkas) throws IOException {
+        validasiPeriode(mulai, akhir);
+        List<Kunjungan> data = getRiwayatPeriode(mulai, akhir);
+        StatistikTransaksi ringkasan = getRingkasanPeriode(mulai, akhir);
+        try (PrintWriter out = new PrintWriter(new OutputStreamWriter(new FileOutputStream(berkas), StandardCharsets.UTF_8))) {
+            out.print('\uFEFF');
+            out.println("Laporan Transaksi Kasir MediCare");
+            out.println("Periode," + mulai.format(FORMAT_TANGGAL) + " - " + akhir.format(FORMAT_TANGGAL));
+            out.println();
+            out.println("Kode Transaksi,Waktu,No. Antrean,Pasien,Poli,Jenis,Metode,Total,Status");
+            for (Kunjungan k : data) {
+                Pembayaran p = k.getPembayaran();
+                out.println(String.join(",",
+                        csv(p.getKodeTransaksi()),
+                        csv(p.getWaktu().format(FORMAT_WAKTU)),
+                        csv(k.getNomorAntrean()),
+                        csv(k.getPasien().getNama()),
+                        csv(String.valueOf(k.getPoli())),
+                        csv(String.valueOf(k.getPasien().getJenisPasien())),
+                        csv(String.valueOf(p.getMetode())),
+                        csv(String.valueOf(Math.round(p.getTagihan()))),
+                        csv(p.isBatal() ? "BATAL" : "SUKSES")));
+            }
+            out.println();
+            out.println("Jumlah transaksi (tidak batal)," + ringkasan.getTotalTransaksi());
+            out.println("Total omzet," + Math.round(ringkasan.getTotalOmzet()));
+            if (out.checkError()) throw new IOException("Gagal menulis berkas CSV.");
+        }
+    }
+
+    /** Ekspor laporan periode ke berkas PDF memakai OpenPDF. */
+    public void eksporLaporanPdf(LocalDate mulai, LocalDate akhir, File berkas) throws IOException {
+        validasiPeriode(mulai, akhir);
+        List<Kunjungan> data = getRiwayatPeriode(mulai, akhir);
+        StatistikTransaksi ringkasan = getRingkasanPeriode(mulai, akhir);
+
+        Font fJudul = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16);
+        Font fBiasa = FontFactory.getFont(FontFactory.HELVETICA, 9);
+        Font fTebal = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9);
+
+        Document dok = new Document(PageSize.A4.rotate(), 36, 36, 36, 36);
+        try (FileOutputStream fos = new FileOutputStream(berkas)) {
+            PdfWriter.getInstance(dok, fos);
+            dok.open();
+            dok.add(new Paragraph("Laporan Transaksi Kasir MediCare", fJudul));
+            dok.add(new Paragraph("Periode: " + mulai.format(FORMAT_TANGGAL) + " - " + akhir.format(FORMAT_TANGGAL), fBiasa));
+            Paragraph rekap = new Paragraph("Jumlah transaksi (tidak batal): " + ringkasan.getTotalTransaksi()
+                    + "    Total omzet: " + rupiah(ringkasan.getTotalOmzet()), fTebal);
+            rekap.setSpacingAfter(10);
+            dok.add(rekap);
+
+            PdfPTable tabel = new PdfPTable(new float[]{1.2f, 1.5f, 1.2f, 2.4f, 1.6f, 1.1f, 1.3f, 1.5f, 1f});
+            tabel.setWidthPercentage(100);
+            tabel.setHeaderRows(1);
+            for (String h : new String[]{"Kode", "Waktu", "No. Antrean", "Pasien", "Poli", "Jenis", "Metode", "Total", "Status"}) {
+                PdfPCell c = new PdfPCell(new Phrase(h, fTebal));
+                c.setBackgroundColor(new java.awt.Color(0xE7, 0xEF, 0xFC));
+                c.setPadding(4);
+                tabel.addCell(c);
+            }
+            for (Kunjungan k : data) {
+                Pembayaran p = k.getPembayaran();
+                sel(tabel, p.getKodeTransaksi(), fBiasa, Element.ALIGN_LEFT);
+                sel(tabel, p.getWaktu().format(FORMAT_WAKTU), fBiasa, Element.ALIGN_LEFT);
+                sel(tabel, k.getNomorAntrean(), fBiasa, Element.ALIGN_LEFT);
+                sel(tabel, k.getPasien().getNama(), fBiasa, Element.ALIGN_LEFT);
+                sel(tabel, String.valueOf(k.getPoli()), fBiasa, Element.ALIGN_LEFT);
+                sel(tabel, String.valueOf(k.getPasien().getJenisPasien()), fBiasa, Element.ALIGN_LEFT);
+                sel(tabel, String.valueOf(p.getMetode()), fBiasa, Element.ALIGN_LEFT);
+                sel(tabel, rupiah(p.getTagihan()), fBiasa, Element.ALIGN_RIGHT);
+                sel(tabel, p.isBatal() ? "BATAL" : "SUKSES", fBiasa, Element.ALIGN_LEFT);
+            }
+            if (data.isEmpty()) {
+                PdfPCell kosong = new PdfPCell(new Phrase("Tidak ada transaksi pada periode ini.", fBiasa));
+                kosong.setColspan(9);
+                kosong.setPadding(8);
+                tabel.addCell(kosong);
+            }
+            dok.add(tabel);
+        } catch (DocumentException e) {
+            throw new IOException("Gagal membuat PDF: " + e.getMessage(), e);
+        } finally {
+            if (dok.isOpen()) dok.close();
+        }
+    }
+
+    private static void sel(PdfPTable tabel, String teks, Font font, int rata) {
+        PdfPCell c = new PdfPCell(new Phrase(teks == null ? "" : teks, font));
+        c.setHorizontalAlignment(rata);
+        c.setPadding(4);
+        tabel.addCell(c);
+    }
+
+    /** Membungkus nilai CSV dengan tanda kutip bila memuat koma, kutip, atau baris baru. */
+    private static String csv(String nilai) {
+        if (nilai == null) return "";
+        if (nilai.contains(",") || nilai.contains("\"") || nilai.contains("\n") || nilai.contains("\r"))
+            return "\"" + nilai.replace("\"", "\"\"") + "\"";
+        return nilai;
     }
 }

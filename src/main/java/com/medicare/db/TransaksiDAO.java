@@ -3,6 +3,7 @@ package com.medicare.db;
 import com.medicare.model.*;
 
 import java.sql.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -338,10 +339,7 @@ public class TransaksiDAO {
         }
     }
 
-    private List<Kunjungan> cariRiwayatDenganLikeImpl(String keyword) throws SQLException {
-        KoneksiDatabase.inisialisasiSkema();
-        List<Kunjungan> hasil = new ArrayList<>();
-        String sql = """
+    private static final String SELECT_RIWAYAT = """
             SELECT b.kode_transaksi, b.metode, b.tagihan, b.dibayar, b.kembalian, b.waktu AS bayar_waktu, b.status AS bayar_status,
                    k.nomor_antrean, k.pasien_rm, k.dokter_nik, k.poli, k.dokter_pemeriksa_nik,
                    k.waktu_daftar, k.status AS kunjungan_status, k.dipanggil, k.diserahkan_oleh,
@@ -352,6 +350,12 @@ public class TransaksiDAO {
             INNER JOIN kunjungan k ON b.kunjungan_antrean = k.nomor_antrean
             INNER JOIN pasien p ON k.pasien_rm = p.no_rekam_medis
             INNER JOIN dokter d ON k.dokter_nik = d.nik
+            """;
+
+    private List<Kunjungan> cariRiwayatDenganLikeImpl(String keyword) throws SQLException {
+        KoneksiDatabase.inisialisasiSkema();
+        List<Kunjungan> hasil = new ArrayList<>();
+        String sql = SELECT_RIWAYAT + """
             WHERE b.kode_transaksi LIKE ? OR p.nama LIKE ? OR p.no_rekam_medis LIKE ? OR k.nomor_antrean LIKE ?
             ORDER BY b.id DESC;
         """;
@@ -366,50 +370,102 @@ public class TransaksiDAO {
             ps.setString(4, pola);
 
             try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String noAntrean = rs.getString("nomor_antrean");
-                    String noRm = rs.getString("pasien_rm");
-                    String pNama = rs.getString("pasien_nama");
-                    String pNik = rs.getString("pasien_nik");
-                    String pHp = rs.getString("pasien_hp");
-                    String pAlamat = rs.getString("pasien_alamat");
-                    String pKeluhan = rs.getString("pasien_keluhan");
-                    String pJenis = rs.getString("jenis_pasien");
-                    String pNoBpjs = rs.getString("no_bpjs");
-
-                    Pasien pasien = "BPJS".equalsIgnoreCase(pJenis)
-                            ? new PasienBPJS(noRm, pNama, pNik, pHp, pAlamat, pKeluhan, pNoBpjs)
-                            : new PasienReguler(noRm, pNama, pNik, pHp, pAlamat, pKeluhan);
-
-                    String dNik = rs.getString("dokter_nik");
-                    String dNama = rs.getString("dokter_nama");
-                    String dHp = rs.getString("dokter_hp");
-                    Poli dPoli = Poli.valueOf(rs.getString("dokter_poli"));
-                    String dJadwal = rs.getString("dokter_jadwal");
-                    Dokter dokter = new Dokter(dNama, dNik, dHp, dPoli, dJadwal);
-
-                    Poli kPoli = Poli.valueOf(rs.getString("poli"));
-                    Kunjungan k = new Kunjungan(noAntrean, pasien, dokter, kPoli);
-                    k.setStatus(Kunjungan.Status.valueOf(rs.getString("kunjungan_status")));
-
-                    String kodeTrx = rs.getString("kode_transaksi");
-                    MetodeBayar metode = MetodeBayar.valueOf(rs.getString("metode"));
-                    double tagihan = rs.getDouble("tagihan");
-                    double dibayar = rs.getDouble("dibayar");
-                    String waktuStr = rs.getString("bayar_waktu");
-                    String bayarStatus = rs.getString("bayar_status");
-                    LocalDateTime waktu = LocalDateTime.now();
-                    if (waktuStr != null) {
-                        try { waktu = LocalDateTime.parse(waktuStr); } catch (Exception ignored) {}
-                    }
-
-                    Pembayaran bayar = new Pembayaran(kodeTrx, metode, tagihan, dibayar, waktu, bayarStatus != null ? bayarStatus : "SUKSES");
-                    k.setPembayaran(bayar);
-                    hasil.add(k);
-                }
+                while (rs.next()) hasil.add(petakanBarisRiwayat(rs));
             }
         }
         return hasil;
+    }
+
+    /** Memetakan satu baris hasil query riwayat (pembayaran + kunjungan + pasien + dokter) menjadi objek Kunjungan. */
+    private Kunjungan petakanBarisRiwayat(ResultSet rs) throws SQLException {
+        String noAntrean = rs.getString("nomor_antrean");
+        String noRm = rs.getString("pasien_rm");
+        String pNama = rs.getString("pasien_nama");
+        String pNik = rs.getString("pasien_nik");
+        String pHp = rs.getString("pasien_hp");
+        String pAlamat = rs.getString("pasien_alamat");
+        String pKeluhan = rs.getString("pasien_keluhan");
+        String pJenis = rs.getString("jenis_pasien");
+        String pNoBpjs = rs.getString("no_bpjs");
+
+        Pasien pasien = "BPJS".equalsIgnoreCase(pJenis)
+                ? new PasienBPJS(noRm, pNama, pNik, pHp, pAlamat, pKeluhan, pNoBpjs)
+                : new PasienReguler(noRm, pNama, pNik, pHp, pAlamat, pKeluhan);
+
+        String dNik = rs.getString("dokter_nik");
+        String dNama = rs.getString("dokter_nama");
+        String dHp = rs.getString("dokter_hp");
+        Poli dPoli = Poli.valueOf(rs.getString("dokter_poli"));
+        String dJadwal = rs.getString("dokter_jadwal");
+        Dokter dokter = new Dokter(dNama, dNik, dHp, dPoli, dJadwal);
+
+        Poli kPoli = Poli.valueOf(rs.getString("poli"));
+        Kunjungan k = new Kunjungan(noAntrean, pasien, dokter, kPoli);
+        k.setStatus(Kunjungan.Status.valueOf(rs.getString("kunjungan_status")));
+
+        String kodeTrx = rs.getString("kode_transaksi");
+        MetodeBayar metode = MetodeBayar.valueOf(rs.getString("metode"));
+        double tagihan = rs.getDouble("tagihan");
+        double dibayar = rs.getDouble("dibayar");
+        String waktuStr = rs.getString("bayar_waktu");
+        String bayarStatus = rs.getString("bayar_status");
+        LocalDateTime waktu = LocalDateTime.now();
+        if (waktuStr != null) {
+            try { waktu = LocalDateTime.parse(waktuStr); } catch (Exception ignored) {}
+        }
+
+        Pembayaran bayar = new Pembayaran(kodeTrx, metode, tagihan, dibayar, waktu, bayarStatus != null ? bayarStatus : "SUKSES");
+        k.setPembayaran(bayar);
+        return k;
+    }
+
+    /**
+     * LAPORAN PER PERIODE:
+     * Mengambil transaksi yang dibayar antara tanggal mulai dan akhir (keduanya inklusif),
+     * terbaru lebih dulu. Transaksi berstatus BATAL ikut ditampilkan agar laporan lengkap.
+     */
+    public List<Kunjungan> getByPeriode(LocalDate mulai, LocalDate akhir) {
+        try {
+            return getByPeriodeImpl(mulai, akhir);
+        } catch (SQLException e) {
+            throw new DataAksesException(e.getMessage(), e);
+        }
+    }
+
+    private List<Kunjungan> getByPeriodeImpl(LocalDate mulai, LocalDate akhir) throws SQLException {
+        KoneksiDatabase.inisialisasiSkema();
+        List<Kunjungan> hasil = new ArrayList<>();
+        String sql = SELECT_RIWAYAT + """
+            WHERE date(b.waktu) BETWEEN ? AND ?
+            ORDER BY b.waktu DESC, b.id DESC;
+        """;
+        try (Connection conn = KoneksiDatabase.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, mulai.toString());
+            ps.setString(2, akhir.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) hasil.add(petakanBarisRiwayat(rs));
+            }
+        }
+        return hasil;
+    }
+
+    /** Ringkasan periode (COUNT & SUM) untuk transaksi yang tidak dibatalkan. */
+    public StatistikTransaksi getRingkasanPeriode(LocalDate mulai, LocalDate akhir) {
+        KoneksiDatabase.inisialisasiSkema();
+        String sql = "SELECT COUNT(*), COALESCE(SUM(tagihan), 0) FROM pembayaran "
+                + "WHERE status != 'BATAL' AND date(waktu) BETWEEN ? AND ?;";
+        try (Connection conn = KoneksiDatabase.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, mulai.toString());
+            ps.setString(2, akhir.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return new StatistikTransaksi(rs.getInt(1), rs.getDouble(2));
+            }
+        } catch (SQLException e) {
+            System.err.println("[TransaksiDAO] Gagal query ringkasan periode: " + e.getMessage());
+        }
+        return new StatistikTransaksi(0, 0);
     }
 
     /**

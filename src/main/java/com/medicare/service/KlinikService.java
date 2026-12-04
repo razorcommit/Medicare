@@ -139,6 +139,11 @@ public class KlinikService {
     public void batalkanTransaksi(String kodeTransaksi) { kasir.batalkanTransaksi(kodeTransaksi); }
     public List<Kunjungan> getRiwayatTransaksi() { return kasir.getRiwayatTransaksi(); }
     public List<Kunjungan> cariRiwayat(String kata) { return kasir.cariRiwayat(kata); }
+    public void validasiPeriode(java.time.LocalDate mulai, java.time.LocalDate akhir) { kasir.validasiPeriode(mulai, akhir); }
+    public List<Kunjungan> getRiwayatPeriode(java.time.LocalDate mulai, java.time.LocalDate akhir) { return kasir.getRiwayatPeriode(mulai, akhir); }
+    public StatistikTransaksi getRingkasanPeriode(java.time.LocalDate mulai, java.time.LocalDate akhir) { return kasir.getRingkasanPeriode(mulai, akhir); }
+    public void eksporLaporanCsv(java.time.LocalDate mulai, java.time.LocalDate akhir, java.io.File berkas) throws java.io.IOException { kasir.eksporLaporanCsv(mulai, akhir, berkas); }
+    public void eksporLaporanPdf(java.time.LocalDate mulai, java.time.LocalDate akhir, java.io.File berkas) throws java.io.IOException { kasir.eksporLaporanPdf(mulai, akhir, berkas); }
     public StatistikTransaksi getStatistikTransaksi() { return kasir.getStatistikTransaksi(); }
     public LabaRugiData getLaporanLabaRugi() { return kasir.getLaporanLabaRugi(); }
 

@@ -4,11 +4,13 @@ import com.medicare.model.*;
 import com.medicare.service.KlinikService;
 
 import javax.swing.*;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.io.File;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -22,7 +24,10 @@ public class RiwayatPanel extends JPanel implements Refreshable {
 
     private final KlinikService service;
     private final JTextField tfCari = UiUtil.kolomCari(26, "Cari nama atau No. RM");
-    private final KolomTanggal tgl = new KolomTanggal("dd/mm/yyyy");
+    private final KolomTanggal txtTglMulai = new KolomTanggal("dd/mm/yyyy");
+    private final KolomTanggal txtTglAkhir = new KolomTanggal("dd/mm/yyyy");
+    private LocalDate filterMulai;   // null = tampilkan semua tanggal
+    private LocalDate filterAkhir;
     private final DefaultTableModel model = UiUtil.model(
             "Waktu", "No. Antrean", "Pasien", "Poli", "Jenis", "Total", "Cetak ulang");
     private final JTable table = UiUtil.table(model);
@@ -57,33 +62,102 @@ public class RiwayatPanel extends JPanel implements Refreshable {
             @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { refresh(); }
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { refresh(); }
         });
-        tgl.addActionListener(e -> refresh());
-        tgl.addFocusListener(new java.awt.event.FocusAdapter() {
-            @Override public void focusLost(java.awt.event.FocusEvent e) { refresh(); }
-        });
+        txtTglMulai.addActionListener(e -> terapkanFilter());
+        txtTglAkhir.addActionListener(e -> terapkanFilter());
         refresh();
     }
 
     private JComponent buatKepala() {
-        JPanel kepala = new JPanel(new BorderLayout(16, 8));
+        JPanel kepala = new JPanel(new BorderLayout(0, 10));
         kepala.setOpaque(false);
-        kepala.add(UiUtil.judul("Riwayat Transaksi Saya"), BorderLayout.WEST);
+        kepala.add(UiUtil.judul("Riwayat Transaksi Saya"), BorderLayout.NORTH);
 
-        JPanel kanan = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        kanan.setOpaque(false);
-        tfCari.setPreferredSize(new Dimension(240, Tema.TINGGI_KONTROL));
-        tgl.setPreferredSize(new Dimension(145, Tema.TINGGI_KONTROL));
-        JButton reset = Tema.sekunder(new JButton("Reset / Semua"));
-        reset.addActionListener(e -> {
+        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        toolbar.setOpaque(false);
+        tfCari.setPreferredSize(new Dimension(220, Tema.TINGGI_KONTROL));
+        txtTglMulai.setPreferredSize(new Dimension(125, Tema.TINGGI_KONTROL));
+        txtTglAkhir.setPreferredSize(new Dimension(125, Tema.TINGGI_KONTROL));
+
+        JButton btnFilter = new JButton("Filter");
+        btnFilter.addActionListener(e -> terapkanFilter());
+        JButton btnSemua = Tema.sekunder(new JButton("Semua"));
+        btnSemua.addActionListener(e -> {
             tfCari.setText("");
-            tgl.setText("");
+            txtTglMulai.setText("");
+            txtTglAkhir.setText("");
+            filterMulai = null;
+            filterAkhir = null;
             refresh();
         });
-        kanan.add(tfCari);
-        kanan.add(tgl);
-        kanan.add(reset);
-        kepala.add(kanan, BorderLayout.EAST);
+        JButton btnCsv = Tema.sekunder(new JButton("Ekspor CSV"));
+        btnCsv.addActionListener(e -> ekspor(true));
+        JButton btnPdf = Tema.sekunder(new JButton("Ekspor PDF"));
+        btnPdf.addActionListener(e -> ekspor(false));
+
+        toolbar.add(tfCari);
+        toolbar.add(UiUtil.redup("Dari", 12f));
+        toolbar.add(txtTglMulai);
+        toolbar.add(UiUtil.redup("Sampai", 12f));
+        toolbar.add(txtTglAkhir);
+        toolbar.add(btnFilter);
+        toolbar.add(btnSemua);
+        toolbar.add(btnCsv);
+        toolbar.add(btnPdf);
+        kepala.add(toolbar, BorderLayout.CENTER);
         return kepala;
+    }
+
+    /** Membaca dan memvalidasi kedua kolom tanggal. Mengembalikan null (dan menampilkan pesan) bila tidak valid. */
+    private LocalDate[] bacaPeriode() {
+        LocalDate mulai = txtTglMulai.getTanggal();
+        LocalDate akhir = txtTglAkhir.getTanggal();
+        if (!txtTglMulai.isKosongAtauValid()) txtTglMulai.tandaiTidakValid();
+        if (!txtTglAkhir.isKosongAtauValid()) txtTglAkhir.tandaiTidakValid();
+        try {
+            if (!txtTglMulai.isKosongAtauValid() || !txtTglAkhir.isKosongAtauValid())
+                throw new IllegalArgumentException("Format tanggal tidak valid. Gunakan dd/mm/yyyy.");
+            service.validasiPeriode(mulai, akhir);
+        } catch (IllegalArgumentException ex) {
+            UiUtil.warn(this, ex.getMessage());
+            return null;
+        }
+        return new LocalDate[]{mulai, akhir};
+    }
+
+    private void terapkanFilter() {
+        // Kedua kolom kosong sama dengan menampilkan semua tanggal.
+        if (txtTglMulai.getText().trim().isEmpty() && txtTglAkhir.getText().trim().isEmpty()) {
+            filterMulai = null;
+            filterAkhir = null;
+            refresh();
+            return;
+        }
+        LocalDate[] periode = bacaPeriode();
+        if (periode == null) return;
+        filterMulai = periode[0];
+        filterAkhir = periode[1];
+        refresh();
+    }
+
+    private void ekspor(boolean csv) {
+        LocalDate[] periode = bacaPeriode();
+        if (periode == null) return;
+        String ext = csv ? "csv" : "pdf";
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle(csv ? "Ekspor CSV" : "Ekspor PDF");
+        fc.setSelectedFile(new File("laporan-kasir-" + periode[0] + "_sd_" + periode[1] + "." + ext));
+        fc.setFileFilter(new FileNameExtensionFilter(csv ? "Berkas CSV (*.csv)" : "Dokumen PDF (*.pdf)", ext));
+        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        File berkas = fc.getSelectedFile();
+        if (!berkas.getName().toLowerCase().endsWith("." + ext))
+            berkas = new File(berkas.getParentFile(), berkas.getName() + "." + ext);
+        try {
+            if (csv) service.eksporLaporanCsv(periode[0], periode[1], berkas);
+            else service.eksporLaporanPdf(periode[0], periode[1], berkas);
+            UiUtil.info(this, "Laporan disimpan ke:\n" + berkas.getAbsolutePath());
+        } catch (Exception ex) {
+            UiUtil.warn(this, "Gagal mengekspor laporan: " + ex.getMessage());
+        }
     }
 
     private JComponent buatRingkasan() {
@@ -189,16 +263,13 @@ public class RiwayatPanel extends JPanel implements Refreshable {
 
     @Override public void refresh() {
         List<Kunjungan> hasil = service.cariRiwayat(tfCari.getText().trim());
-        LocalDate tanggal = null;
-        if (!tgl.getText().trim().isEmpty()) {
-            tanggal = tgl.getTanggal();
-            if (tanggal == null) tgl.tandaiTidakValid();
-        }
         dataSaatIni.clear();
         for (Kunjungan k : hasil) {
             Pembayaran p = k.getPembayaran();
             if (p == null) continue;
-            if (tanggal != null && !p.getWaktu().toLocalDate().equals(tanggal)) continue;
+            LocalDate t = p.getWaktu().toLocalDate();
+            if (filterMulai != null && t.isBefore(filterMulai)) continue;
+            if (filterAkhir != null && t.isAfter(filterAkhir)) continue;
             dataSaatIni.add(k);
         }
         dataSaatIni.sort(Comparator.comparing((Kunjungan k) -> k.getPembayaran().getWaktu()).reversed());

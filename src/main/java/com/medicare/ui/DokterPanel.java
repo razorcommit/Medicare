@@ -48,11 +48,17 @@ public class DokterPanel extends JPanel implements Refreshable {
     private final JButton btnKosong = Tema.sekunder(new JButton("Kosongkan"));
     private final JPanel isiKanan = new JPanel(new BorderLayout());
 
-    // Data vital tetap disimpan agar aturan bisnis Pemeriksaan terpenuhi.
-    private final JTextField tfTinggi = new JTextField("165");
-    private final JTextField tfBerat = new JTextField("60");
-    private final JTextField tfTensi = new JTextField("120/80");
-    private final JTextField tfAlergi = new JTextField("-");
+    // Hasil pemeriksaan fisik (dikembalikan dari tampilan lama).
+    private final JTextField tfTinggi = new JTextField(6);
+    private final JTextField tfBerat = new JTextField(6);
+    private final JTextField tfTensi = new JTextField(8);
+    private final JTextField tfAlergi = new JTextField(16);
+    private final JTextField tfRiwayat = new JTextField(24);
+    private final JLabel lbRiwayat = UiUtil.label("Riwayat penyakit", 13f, Font.PLAIN, Tema.REDUP);
+    private final JLabel lbTinggi = UiUtil.label("Tinggi badan (cm)", 13f, Font.PLAIN, Tema.REDUP);
+    private final JLabel lbBerat = UiUtil.label("Berat badan (kg)", 13f, Font.PLAIN, Tema.REDUP);
+    private final JLabel lbTensi = UiUtil.label("Tekanan darah (mmHg)", 13f, Font.PLAIN, Tema.REDUP);
+    private final JLabel lbAlergiObat = UiUtil.label("Alergi obat", 13f, Font.PLAIN, Tema.REDUP);
 
     public DokterPanel(KlinikService service, Dokter dokter) {
         super(new BorderLayout(16, 0));
@@ -138,18 +144,49 @@ public class DokterPanel extends JPanel implements Refreshable {
         g.insets = new Insets(0, 0, 12, 0);
         detail.add(kepala, g);
 
+        JPanel barisVital = new JPanel(new GridBagLayout());
+        barisVital.setOpaque(false);
+        GridBagConstraints vg = new GridBagConstraints();
+        vg.anchor = GridBagConstraints.WEST;
+        vg.fill = GridBagConstraints.HORIZONTAL;
+        JLabel[] labelVital = {lbTinggi, lbBerat, lbTensi, lbAlergiObat};
+        JTextField[] isianVital = {tfTinggi, tfBerat, tfTensi, tfAlergi};
+        double[] bobot = {1, 1, 1.2, 2};
+        for (int i = 0; i < labelVital.length; i++) {
+            vg.gridx = i;
+            vg.weightx = bobot[i];
+            vg.insets = new Insets(0, 0, 4, i < labelVital.length - 1 ? 12 : 0);
+            vg.gridy = 0;
+            barisVital.add(labelVital[i], vg);
+            vg.insets = new Insets(0, 0, 0, i < labelVital.length - 1 ? 12 : 0);
+            vg.gridy = 1;
+            isianVital[i].setPreferredSize(new Dimension(90, Tema.TINGGI_KONTROL));
+            barisVital.add(isianVital[i], vg);
+        }
         g.gridy = 1;
+        g.insets = new Insets(0, 0, 10, 0);
+        detail.add(barisVital, g);
+
+        g.gridy = 2;
+        g.insets = new Insets(0, 0, 4, 0);
+        detail.add(lbRiwayat, g);
+        g.gridy = 3;
+        g.insets = new Insets(0, 0, 10, 0);
+        tfRiwayat.setPreferredSize(new Dimension(200, Tema.TINGGI_KONTROL));
+        detail.add(tfRiwayat, g);
+
+        g.gridy = 4;
         g.insets = new Insets(0, 0, 4, 0);
         detail.add(lbDiagnosis, g);
-        g.gridy = 2;
+        g.gridy = 5;
         g.insets = new Insets(0, 0, 10, 0);
         tfDiagnosis.setPreferredSize(new Dimension(200, Tema.TINGGI_KONTROL));
         detail.add(tfDiagnosis, g);
 
-        g.gridy = 3;
+        g.gridy = 6;
         g.insets = new Insets(0, 0, 4, 0);
         detail.add(lbCatatan, g);
-        g.gridy = 4;
+        g.gridy = 7;
         g.insets = new Insets(0, 0, 10, 0);
         taCatatan.setLineWrap(true);
         taCatatan.setWrapStyleWord(true);
@@ -159,7 +196,7 @@ public class DokterPanel extends JPanel implements Refreshable {
         catatan.setPreferredSize(new Dimension(200, 84));
         detail.add(catatan, g);
 
-        g.gridy = 5;
+        g.gridy = 8;
         g.insets = new Insets(0, 0, 5, 0);
         detail.add(lbResep, g);
 
@@ -188,7 +225,7 @@ public class DokterPanel extends JPanel implements Refreshable {
         tambah.addActionListener(e -> tambahObat());
         barisObat.add(tambah, og);
 
-        g.gridy = 6;
+        g.gridy = 9;
         g.insets = new Insets(0, 0, 8, 0);
         detail.add(barisObat, g);
 
@@ -197,7 +234,7 @@ public class DokterPanel extends JPanel implements Refreshable {
         resepTable.getColumnModel().getColumn(3).setCellRenderer(new HapusRenderer());
         JScrollPane spResep = UiUtil.gulirTabel(resepTable);
         spResep.setPreferredSize(new Dimension(200, 130));
-        g.gridy = 7;
+        g.gridy = 10;
         g.weighty = 1;
         g.fill = GridBagConstraints.BOTH;
         g.insets = new Insets(0, 0, 8, 0);
@@ -209,7 +246,7 @@ public class DokterPanel extends JPanel implements Refreshable {
         btnSimpan.addActionListener(e -> simpan());
         tombol.add(btnKosong);
         tombol.add(btnSimpan);
-        g.gridy = 8;
+        g.gridy = 11;
         g.weighty = 0;
         g.fill = GridBagConstraints.HORIZONTAL;
         g.insets = new Insets(0, 0, 0, 0);
@@ -222,7 +259,7 @@ public class DokterPanel extends JPanel implements Refreshable {
     }
 
     private void setFormAktif(boolean on) {
-        for (JComponent c : new JComponent[]{tfDiagnosis, taCatatan, cbObat, spJumlah, tfAturan,
+        for (JComponent c : new JComponent[]{tfTinggi, tfBerat, tfTensi, tfAlergi, tfRiwayat, tfDiagnosis, taCatatan, cbObat, spJumlah, tfAturan,
                 btnSimpan, btnKosong, resepTable}) c.setEnabled(on);
     }
 
@@ -242,12 +279,6 @@ public class DokterPanel extends JPanel implements Refreshable {
         lbSub.setText(k.getNomorAntrean() + " · " + p.getNoRekamMedis() + " · " + p.getJenisPasien()
                 + " · Keluhan: " + p.getKeluhan());
         lbAlergi.setText("Alergi obat: [data pasien]");
-        lbDiagnosis.setVisible(true);
-        lbCatatan.setVisible(true);
-        lbResep.setVisible(true);
-        lbObat.setVisible(true);
-        lbJumlahObat.setVisible(true);
-        lbAturan.setVisible(true);
         renderAntrean();
     }
 
@@ -335,13 +366,22 @@ public class DokterPanel extends JPanel implements Refreshable {
         if (aktif == null) { UiUtil.warn(this, "Pilih pasien dari antrean terlebih dahulu."); return; }
         String diagnosis = tfDiagnosis.getText().trim();
         if (diagnosis.isEmpty()) { UiUtil.warn(this, "Diagnosis wajib diisi."); return; }
-        double tinggi = 165, berat = 60;
+        double tinggi, berat;
         try {
-            if (!tfTinggi.getText().isBlank()) tinggi = Double.parseDouble(tfTinggi.getText().trim().replace(',', '.'));
-            if (!tfBerat.getText().isBlank()) berat = Double.parseDouble(tfBerat.getText().trim().replace(',', '.'));
-        } catch (NumberFormatException ignored) { }
-        String tensi = tfTensi.getText().trim().isEmpty() ? "120/80" : tfTensi.getText().trim();
+            tinggi = Double.parseDouble(tfTinggi.getText().trim().replace(',', '.'));
+            berat = Double.parseDouble(tfBerat.getText().trim().replace(',', '.'));
+        } catch (NumberFormatException ex) {
+            UiUtil.warn(this, "Tinggi dan berat badan harus berupa angka.");
+            return;
+        }
+        if (tinggi <= 0 || berat <= 0) { UiUtil.warn(this, "Tinggi dan berat badan harus lebih dari 0."); return; }
+        String tensi = tfTensi.getText().trim();
+        if (!tensi.matches("\\d{2,3}/\\d{2,3}")) { UiUtil.warn(this, "Tekanan darah format 120/80."); return; }
+        String riwayat = tfRiwayat.getText().trim();
         String catatan = taCatatan.getText().trim();
+        // Riwayat penyakit dan catatan disimpan di satu kolom riwayat pada Pemeriksaan.
+        if (!riwayat.isEmpty() && !catatan.isEmpty()) catatan = riwayat + " | Catatan: " + catatan;
+        else if (!riwayat.isEmpty()) catatan = riwayat;
         Resep resep = new Resep();
         itemResep.forEach(resep::tambah);
         try {
@@ -363,6 +403,11 @@ public class DokterPanel extends JPanel implements Refreshable {
     }
 
     private void kosongkanForm() {
+        tfTinggi.setText("");
+        tfBerat.setText("");
+        tfTensi.setText("");
+        tfAlergi.setText("");
+        tfRiwayat.setText("");
         tfDiagnosis.setText("");
         taCatatan.setText("");
         tfAturan.setText("");
@@ -376,12 +421,6 @@ public class DokterPanel extends JPanel implements Refreshable {
         lbNama.setText("Pilih pasien");
         lbSub.setText("Pilih pasien dari antrean di kiri.");
         lbAlergi.setText("Alergi obat: -");
-        lbDiagnosis.setVisible(false);
-        lbCatatan.setVisible(false);
-        lbResep.setVisible(false);
-        lbObat.setVisible(false);
-        lbJumlahObat.setVisible(false);
-        lbAturan.setVisible(false);
         renderAntrean();
     }
 

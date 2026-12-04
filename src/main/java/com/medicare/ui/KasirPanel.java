@@ -25,6 +25,7 @@ public class KasirPanel extends JPanel implements Refreshable {
     private final JLabel lbSub = UiUtil.redup("Pilih pasien dari antrean di kiri.", 12.5f);
     private final JPanel rincian = new JPanel();
     private final JLabel lbTotal = new JLabel("Rp 0");
+    private final JComboBox<MetodeBayar> cbMetode = new JComboBox<>(MetodeBayar.values());
     private final JTextField tfBayar = new JTextField(16);
     private final JLabel lbKembalian = new JLabel("Rp 0");
     private final JButton btnBayar = new JButton("Bayar dan Cetak Struk");
@@ -139,6 +140,14 @@ public class KasirPanel extends JPanel implements Refreshable {
         g.gridx = 0;
         g.weightx = 1.25;
         g.insets = new Insets(0, 0, 6, 16);
+        input.add(UiUtil.label("Metode pembayaran", 13f, Font.PLAIN, Tema.REDUP), g);
+        g.gridy = 1;
+        g.insets = new Insets(0, 0, 14, 16);
+        cbMetode.setPreferredSize(new Dimension(200, 44));
+        input.add(cbMetode, g);
+
+        g.gridy = 2;
+        g.insets = new Insets(0, 0, 6, 16);
         input.add(UiUtil.label("Uang diterima", 13f, Font.PLAIN, Tema.REDUP), g);
 
         g.gridx = 1;
@@ -146,7 +155,7 @@ public class KasirPanel extends JPanel implements Refreshable {
         g.insets = new Insets(0, 0, 6, 0);
         input.add(UiUtil.label("Kembalian", 13f, Font.PLAIN, Tema.REDUP), g);
 
-        g.gridy = 1;
+        g.gridy = 3;
         g.gridx = 0;
         g.insets = new Insets(0, 0, 0, 16);
         tfBayar.setPreferredSize(new Dimension(200, 44));
@@ -194,6 +203,7 @@ public class KasirPanel extends JPanel implements Refreshable {
         terpilih = k;
         renderAntrean();
         tampilTagihan();
+        cbMetode.setSelectedItem(MetodeBayar.CASH);
         tfBayar.setText("");
         tfBayar.requestFocusInWindow();
     }
@@ -335,7 +345,7 @@ public class KasirPanel extends JPanel implements Refreshable {
         }
         double jumlah = parseUang(tfBayar.getText());
         try {
-            Pembayaran p = service.bayar(terpilih, MetodeBayar.CASH, jumlah);
+            Pembayaran p = service.bayar(terpilih, (MetodeBayar) cbMetode.getSelectedItem(), jumlah);
             String struk = service.buatStruk(terpilih);
             tampilStruk(struk, "Struk " + p.getKodeTransaksi());
             refresh();
@@ -358,6 +368,7 @@ public class KasirPanel extends JPanel implements Refreshable {
 
     private void batal() {
         terpilih = null;
+        cbMetode.setSelectedItem(MetodeBayar.CASH);
         tfBayar.setText("");
         renderAntrean();
         tampilTagihan();
