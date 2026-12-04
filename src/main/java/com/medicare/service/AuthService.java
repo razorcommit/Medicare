@@ -31,6 +31,12 @@ public class AuthService {
         return null;
     }
 
+    public boolean usernameDipakai(String username) {
+        if (username == null) return false;
+        for (User u : data.daftarUser) if (u.getUsername().equalsIgnoreCase(username)) return true;
+        return false;
+    }
+
     /**
      * Lupa password oleh dokter, apoteker, atau kasir. Identitas diverifikasi dengan username + NIK.
      * Setelah {@value #MAKS_PERCOBAAN_RESET} kali gagal, username tersebut dikunci 5 menit.

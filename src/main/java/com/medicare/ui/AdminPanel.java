@@ -20,19 +20,19 @@ public class AdminPanel extends JPanel implements Refreshable {
     private final JRadioButton rbReguler = new JRadioButton("Reguler", true);
     private final JRadioButton rbBpjs = new JRadioButton("BPJS");
     private final JLabel lbBpjs = new JLabel("No. BPJS:");
-    private final JTextField tfBpjs = new JTextField(18);
+    private final JTextField tfBpjs = UiUtil.kolomCari(18, "Aktif jika memilih BPJS");
     private final JComboBox<Poli> cbPoli = new JComboBox<>(Poli.values());
     private final JComboBox<Dokter> cbDokter = new JComboBox<>();
 
     private final DefaultTableModel model = UiUtil.model(
             "No. Antrean", "No. RM", "Nama", "Jenis", "Poli", "Dokter", "Keluhan", "Status");
     private final JTable table = UiUtil.table(model);
-    private final JTextField tfCari = new JTextField(15);
+    private final JTextField tfCari = UiUtil.kolomCari(26, "Cari nama, No. RM, atau antrean");
 
     public AdminPanel(KlinikService service) {
-        super(new BorderLayout(10, 10));
+        super(new BorderLayout());
         this.service = service;
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        setOpaque(false);
         add(buildForm(), BorderLayout.WEST);
         add(buildTable(), BorderLayout.CENTER);
 
@@ -48,17 +48,16 @@ public class AdminPanel extends JPanel implements Refreshable {
         });
         muatDokter();
         toggleBpjs();
-        UiUtil.lebar(table, 116, 88, 130, 74, 98, 84, 130, 192);
+        UiUtil.lebar(table, 104, 90, 130, 78, 96, 88, 128, 175);
         for (JComponent f : new JComponent[]{tfNama, tfAlamat, tfHp, tfNik, tfKeluhan, tfBpjs, cbPoli, cbDokter})
-            f.setPreferredSize(new Dimension(290, Tema.TINGGI_KONTROL));
+            f.setPreferredSize(new Dimension(280, Tema.TINGGI_KONTROL));
         refresh();
     }
 
     private JComponent buildForm() {
-        JPanel p = new JPanel(new GridBagLayout());
-        p.setBorder(Tema.kartu("Pendaftaran Pasien"));
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
         GridBagConstraints g = new GridBagConstraints();
-        g.insets = new Insets(4, 4, 4, 4);
         g.anchor = GridBagConstraints.WEST;
 
         ButtonGroup bg = new ButtonGroup();
@@ -67,63 +66,72 @@ public class AdminPanel extends JPanel implements Refreshable {
         rbReguler.addActionListener(e -> toggleBpjs());
         rbBpjs.addActionListener(e -> toggleBpjs());
         JPanel jenis = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        jenis.setOpaque(false);
         jenis.add(rbReguler);
         jenis.add(rbBpjs);
 
         int r = 0;
-        addRow(p, g, r++, "Nama:", tfNama);
-        addRow(p, g, r++, "Alamat:", tfAlamat);
-        addRow(p, g, r++, "No. HP:", tfHp);
-        addRow(p, g, r++, "NIK:", tfNik);
-        addRow(p, g, r++, "Keluhan:", tfKeluhan);
-        addRow(p, g, r++, "Jenis Pembayaran:", jenis);
-        g.gridx = 0; g.gridy = r; g.gridwidth = 1; p.add(lbBpjs, g);
-        g.gridx = 1; p.add(tfBpjs, g);
+        UiUtil.barisForm(form, g, r++, "Nama:", tfNama, 280);
+        UiUtil.barisForm(form, g, r++, "Alamat:", tfAlamat, 280);
+        UiUtil.barisForm(form, g, r++, "No. HP:", tfHp, 280);
+        UiUtil.barisForm(form, g, r++, "NIK:", tfNik, 280);
+        UiUtil.barisForm(form, g, r++, "Keluhan:", tfKeluhan, 280);
+        UiUtil.barisForm(form, g, r++, "Jenis Pembayaran:", jenis, 280);
+        g.gridx = 0; g.gridy = r; g.gridwidth = 1; g.weightx = 0; g.weighty = 0;
+        g.fill = GridBagConstraints.NONE; g.insets = new Insets(0, 0, 14, 14);
+        form.add(lbBpjs, g);
+        g.gridx = 1; g.weightx = 1; g.fill = GridBagConstraints.HORIZONTAL; g.insets = new Insets(0, 0, 14, 0);
+        form.add(tfBpjs, g);
         r++;
-        addRow(p, g, r++, "Poli:", cbPoli);
-        addRow(p, g, r++, "Dokter & Jadwal:", cbDokter);
+        UiUtil.barisForm(form, g, r++, "Poli:", cbPoli, 280);
+        UiUtil.barisForm(form, g, r++, "Dokter & Jadwal:", cbDokter, 280);
 
         JButton btn = new JButton("Simpan Pendaftaran");
         btn.addActionListener(e -> daftar());
         g.gridx = 0; g.gridy = r; g.gridwidth = 2; g.fill = GridBagConstraints.HORIZONTAL;
-        p.add(btn, g);
+        g.weightx = 1; g.weighty = 0; g.insets = new Insets(10, 0, 0, 0);
+        form.add(btn, g);
+        g.gridy = r + 1; g.weighty = 1; g.fill = GridBagConstraints.BOTH; g.insets = new Insets(0, 0, 0, 0);
+        form.add(Box.createGlue(), g);
 
-        JPanel wrap = new JPanel(new BorderLayout());
-        wrap.add(p, BorderLayout.NORTH);
-        return wrap;
-    }
-
-    private void addRow(JPanel p, GridBagConstraints g, int row, String label, JComponent c) {
-        g.gridx = 0; g.gridy = row; g.gridwidth = 1; g.fill = GridBagConstraints.NONE;
-        p.add(new JLabel(label), g);
-        g.gridx = 1;
-        p.add(c, g);
+        PanelKaca kartu = UiUtil.kartu("Pendaftaran Pasien", form);
+        kartu.setPreferredSize(new Dimension(408, 600));
+        return kartu;
     }
 
     private JComponent buildTable() {
-        JPanel p = new JPanel(new BorderLayout(5, 5));
-        p.setBorder(Tema.kartu("Data Pendaftaran & Antrean"));
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        top.add(new JLabel("Live Search (nama / No. RM / antrean):"));
-        top.add(tfCari);
-        JButton semua = new JButton("Reset / Semua");
-        Tema.sekunder(semua);
+        JPanel isi = new JPanel(new BorderLayout(0, 12));
+        isi.setOpaque(false);
 
-        // Fitur Live Search menggunakan DocumentListener (otomatis query SQL LIKE via Service -> DAO)
+        JPanel top = new JPanel(new BorderLayout(10, 0));
+        top.setOpaque(false);
+        JLabel cari = UiUtil.label("Live Search (nama / No. RM / antrean):", 13f, Font.PLAIN, Tema.REDUP);
+        JPanel kanan = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        kanan.setOpaque(false);
+        tfCari.setPreferredSize(new Dimension(260, Tema.TINGGI_KONTROL));
+        JButton semua = Tema.sekunder(new JButton("Reset / Semua"));
+        semua.addActionListener(e -> { tfCari.setText(""); refresh(); });
+        kanan.add(tfCari);
+        kanan.add(semua);
+        top.add(cari, BorderLayout.WEST);
+        top.add(kanan, BorderLayout.CENTER);
+        isi.add(top, BorderLayout.NORTH);
+
+        // Live Search memakai DocumentListener -> service -> DAO (LIKE).
         tfCari.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { liveSearch(); }
             @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { liveSearch(); }
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { liveSearch(); }
-            private void liveSearch() {
-                tampil(service.cari(tfCari.getText().trim()));
-            }
+            private void liveSearch() { tampil(service.cari(tfCari.getText().trim())); }
         });
 
-        semua.addActionListener(e -> { tfCari.setText(""); refresh(); });
-        top.add(semua);
-        p.add(top, BorderLayout.NORTH);
-        p.add(new JScrollPane(table), BorderLayout.CENTER);
-        return p;
+        isi.add(UiUtil.gulirTabel(table), BorderLayout.CENTER);
+        isi.add(UiUtil.redup("Pendaftaran pasien yang masuk akan tampil di sini secara otomatis.", 12f),
+                BorderLayout.SOUTH);
+
+        PanelKaca kartu = UiUtil.kartu("Data Pendaftaran & Antrean", isi);
+        kartu.setBorder(BorderFactory.createEmptyBorder(20, 20, 18, 20));
+        return kartu;
     }
 
     /** Hanya dokter yang bertugas hari ini (dokter berhalangan tidak tampil, dokter pengganti tampil). */
@@ -137,9 +145,10 @@ public class AdminPanel extends JPanel implements Refreshable {
 
     private void toggleBpjs() {
         boolean bpjs = rbBpjs.isSelected();
-        lbBpjs.setVisible(bpjs);
-        tfBpjs.setVisible(bpjs);
+        lbBpjs.setForeground(bpjs ? Tema.REDUP : new Color(0x9AA9C2));
+        tfBpjs.setEnabled(bpjs);
         if (!bpjs) tfBpjs.setText("");
+        tfBpjs.repaint();
     }
 
     private void daftar() {
@@ -148,7 +157,6 @@ public class AdminPanel extends JPanel implements Refreshable {
         String keluhan = tfKeluhan.getText().trim();
         boolean bpjs = rbBpjs.isSelected();
         String noBpjs = tfBpjs.getText().trim();
-
         String hp = tfHp.getText().trim();
         Dokter dokter = (Dokter) cbDokter.getSelectedItem();
         if (dokter == null) { UiUtil.warn(this, "Tidak ada dokter yang bertugas di poli ini hari ini."); return; }
@@ -172,7 +180,7 @@ public class AdminPanel extends JPanel implements Refreshable {
     }
 
     @Override public void refresh() {
-        muatDokter(); // jadwal/penggantian dokter bisa berubah dari tab lain
+        muatDokter();
         tampil(service.getDaftarKunjungan());
     }
 

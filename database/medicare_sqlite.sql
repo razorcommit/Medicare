@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS obat (
     nama TEXT NOT NULL,
     satuan TEXT NOT NULL,
     harga REAL NOT NULL DEFAULT 0,
-    stok INTEGER NOT NULL DEFAULT 0
+    stok INTEGER NOT NULL DEFAULT 0,
+    batas_minimal INTEGER NOT NULL DEFAULT 20
 );
 
 -- 4. TABEL PASIEN
@@ -113,7 +114,27 @@ CREATE TABLE IF NOT EXISTS penggantian_dokter (
     FOREIGN KEY (dokter_pengganti_nik) REFERENCES dokter(nik)
 );
 
--- 10. TABEL COUNTER SISTEM
+-- 10. TABEL RIWAYAT STOK OBAT
+CREATE TABLE IF NOT EXISTS riwayat_stok (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    obat_kode TEXT NOT NULL,
+    jenis TEXT NOT NULL,
+    jumlah INTEGER NOT NULL,
+    stok_sesudah INTEGER NOT NULL,
+    keterangan TEXT,
+    waktu TEXT NOT NULL
+);
+
+-- 11. TABEL PENGELUARAN (FINANCE)
+CREATE TABLE IF NOT EXISTS pengeluaran (
+    id TEXT PRIMARY KEY,
+    tanggal TEXT NOT NULL,
+    kategori TEXT NOT NULL,
+    keterangan TEXT,
+    jumlah REAL NOT NULL DEFAULT 0
+);
+
+-- 12. TABEL COUNTER SISTEM
 CREATE TABLE IF NOT EXISTS counters (
     kunci TEXT PRIMARY KEY,
     nilai INTEGER NOT NULL DEFAULT 0

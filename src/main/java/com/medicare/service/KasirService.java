@@ -73,8 +73,9 @@ public class KasirService {
         return sb.toString();
     }
 
+    /** Rupiah tanpa angka sen, mengikuti tampilan rancangan: Rp 2.500. */
     public static String rupiah(double v) {
-        return NumberFormat.getCurrencyInstance(new Locale("id", "ID")).format(v);
+        return "Rp " + NumberFormat.getNumberInstance(new Locale("id", "ID")).format(Math.round(v));
     }
 
     /** Membatalkan transaksi kasir (Void / Return) dan mengembalikan stok obat ke apotek secara atomik. */

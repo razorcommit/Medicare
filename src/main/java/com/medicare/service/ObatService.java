@@ -30,7 +30,7 @@ public class ObatService {
     // ---------- Ambil data ----------
     public List<Obat> getDaftarObat() { return Collections.unmodifiableList(data.daftarObat); }
 
-    /** Obat dengan stok menipis (<= {@value Obat#BATAS_MENIPIS}), yang paling sedikit lebih dulu. */
+    /** Obat yang stoknya sudah menyentuh batas minimalnya, yang paling sedikit lebih dulu. */
     public List<Obat> getObatMenipis() {
         List<Obat> r = new ArrayList<>();
         for (Obat o : data.daftarObat) if (o.isMenipis()) r.add(o);
@@ -53,37 +53,72 @@ public class ObatService {
     }
 
     // ---------- Persediaan ----------
-    /** Menambah jenis obat baru ke daftar persediaan; kode dibuat otomatis (OB011, OB012, ...). */
+    /** Menambah jenis obat baru dengan batas minimal bawaan; kode dibuat otomatis (OB011, OB012, ...). */
     public Obat tambahObatBaru(String nama, String satuan, double harga, int stokAwal) {
+        return tambahObatBaru(nama, satuan, harga, stokAwal, Obat.BATAS_MENIPIS);
+    }
+
+    /** Menambah jenis obat baru ke daftar persediaan; kode dibuat otomatis (OB011, OB012, ...). */
+    public Obat tambahObatBaru(String nama, String satuan, double harga, int stokAwal, int batasMinimal) {
         nama = rapikanNama(nama);
         satuan = satuan == null ? "" : satuan.trim();
         if (nama.isEmpty()) throw new IllegalArgumentException("Nama obat wajib diisi.");
         if (satuan.isEmpty()) throw new IllegalArgumentException("Satuan wajib diisi (mis. tablet, kapsul, botol).");
+        cekAngka(harga, stokAwal);
+        cekBatas(batasMinimal);
 
         Obat baru;
         if (konteks.menggunakanDatabase()) {
             try {
                 Obat sama = obatDAO.findByNama(nama);
                 if (sama != null) throw sudahAda(sama);
-                cekAngka(harga, stokAwal);
-                baru = new Obat(obatDAO.kodeBerikutnya(), nama, satuan, harga, stokAwal);
+                baru = new Obat(obatDAO.kodeBerikutnya(), nama, satuan, harga, stokAwal, batasMinimal);
                 obatDAO.simpanObatBaru(baru);
             } catch (DataAksesException e) {
                 throw new IllegalStateException("Obat gagal disimpan ke database. Silakan coba lagi.", e);
             }
         } else {
             for (Obat o : data.daftarObat) if (o.getNama().equalsIgnoreCase(nama)) throw sudahAda(o);
-            cekAngka(harga, stokAwal);
             int maks = 0;
             for (Obat o : data.daftarObat) {
                 String k = o.getKode();
                 if (k.startsWith("OB") && k.substring(2).matches("\\d+")) maks = Math.max(maks, Integer.parseInt(k.substring(2)));
             }
-            baru = new Obat(String.format("OB%03d", maks + 1), nama, satuan, harga, stokAwal);
+            baru = new Obat(String.format("OB%03d", maks + 1), nama, satuan, harga, stokAwal, batasMinimal);
         }
         data.daftarObat.add(baru);
         konteks.simpan();
         return baru;
+    }
+
+    /** Mengubah nama, satuan, harga, dan batas minimal obat; jumlah stok tidak berubah. */
+    public Obat ubahObat(Obat obat, String nama, String satuan, double harga, int batasMinimal) {
+        if (obat == null || !data.daftarObat.contains(obat)) throw new IllegalArgumentException("Obat tidak ditemukan.");
+        nama = rapikanNama(nama);
+        satuan = satuan == null ? "" : satuan.trim();
+        if (nama.isEmpty()) throw new IllegalArgumentException("Nama obat wajib diisi.");
+        if (satuan.isEmpty()) throw new IllegalArgumentException("Satuan wajib diisi (mis. tablet, kapsul, botol).");
+        cekAngka(harga, 0);
+        cekBatas(batasMinimal);
+
+        if (konteks.menggunakanDatabase()) {
+            try {
+                Obat sama = obatDAO.findByNama(nama);
+                if (sama != null && !sama.getKode().equals(obat.getKode())) throw sudahAda(sama);
+                obatDAO.ubah(obat.getKode(), nama, satuan, harga, batasMinimal);
+            } catch (DataAksesException e) {
+                throw new IllegalStateException("Perubahan obat gagal disimpan ke database. Silakan coba lagi.", e);
+            }
+        } else {
+            for (Obat o : data.daftarObat)
+                if (o != obat && o.getNama().equalsIgnoreCase(nama)) throw sudahAda(o);
+        }
+        obat.setNama(nama);
+        obat.setSatuan(satuan);
+        obat.setHarga(harga);
+        obat.setBatasMinimal(batasMinimal);
+        konteks.simpan();
+        return obat;
     }
 
     private static IllegalArgumentException sudahAda(Obat o) {
@@ -93,6 +128,10 @@ public class ObatService {
     private static void cekAngka(double harga, int stokAwal) {
         if (harga <= 0) throw new IllegalArgumentException("Harga harus lebih dari 0.");
         if (stokAwal < 0) throw new IllegalArgumentException("Stok awal tidak boleh negatif.");
+    }
+
+    private static void cekBatas(int batasMinimal) {
+        if (batasMinimal < 1) throw new IllegalArgumentException("Batas minimal harus 1 atau lebih.");
     }
 
     /**

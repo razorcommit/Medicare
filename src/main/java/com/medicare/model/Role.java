@@ -1,7 +1,7 @@
 package com.medicare.model;
 
 public enum Role {
-    ADMIN("Admin"), DOKTER("Dokter"), APOTEKER("Apoteker"), KASIR("Kasir");
+    ADMIN("Admin"), DOKTER("Dokter"), APOTEKER("Apoteker"), KASIR("Kasir"), FINANCE("Finance");
 
     private final String label;
     Role(String label) { this.label = label; }

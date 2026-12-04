@@ -17,6 +17,7 @@ final class KolomPassword extends JPasswordField {
     private final char echoSembunyi;
     private final Mata mata = new Mata();
     private boolean tampil;
+    private String petunjuk = "";
 
     KolomPassword(int kolom) {
         super(kolom);
@@ -25,6 +26,31 @@ final class KolomPassword extends JPasswordField {
                 new Tema.BorderIsian(),
                 BorderFactory.createEmptyBorder(0, 0, 0, UKURAN_IKON + PADDING_KANAN)));
         add(mata);
+    }
+
+    KolomPassword(int kolom, String petunjuk) {
+        this(kolom);
+        setPetunjuk(petunjuk);
+    }
+
+    void setPetunjuk(String petunjuk) {
+        this.petunjuk = petunjuk == null ? "" : petunjuk;
+        repaint();
+    }
+
+    @Override protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        if (!petunjuk.isEmpty() && getPassword().length == 0 && !isFocusOwner()) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setColor(new Color(0x8A9BB8));
+            g2.setFont(getFont());
+            Insets in = getInsets();
+            FontMetrics fm = g2.getFontMetrics();
+            int y = in.top + (getHeight() - in.top - in.bottom - fm.getHeight()) / 2 + fm.getAscent();
+            g2.drawString(petunjuk, in.left + 1, y);
+            g2.dispose();
+        }
     }
 
     boolean isTampil() { return tampil; }

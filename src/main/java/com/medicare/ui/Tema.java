@@ -24,18 +24,25 @@ public final class Tema {
     private Tema() {}
 
     // ---------- Palet warna ----------
-    public static final Color BG = new Color(0xF3F6F9);          // latar aplikasi
-    public static final Color SURFACE = Color.WHITE;             // kartu / form
-    public static final Color BORDER = new Color(0xDCE3EA);
-    public static final Color BORDER_KUAT = new Color(0xC3CED9);
-    public static final Color TEKS = new Color(0x1E293B);
-    public static final Color REDUP = new Color(0x64748B);
-    public static final Color UTAMA = new Color(0x0E7490);       // teal
-    public static final Color UTAMA_GELAP = new Color(0x0B5F76);
-    public static final Color UTAMA_LEMBUT = new Color(0xE0F2F7);
-    public static final Color HEADER = new Color(0x0B3B4A);
+    public static final Color BG = new Color(0xDCE8FB);          // latar cadangan di luar gradasi
+    public static final Color SURFACE = Color.WHITE;             // isian form / tabel
+    public static final Color BORDER = new Color(0xC7D8FA);
+    public static final Color BORDER_KUAT = new Color(0x9DB6E4);
+    public static final Color TEKS = new Color(0x0B2A5B);
+    public static final Color REDUP = new Color(0x3F5C94);
+    public static final Color UTAMA = new Color(0x0A47A3);       // biru logo
+    public static final Color UTAMA_GELAP = new Color(0x083A85);
+    public static final Color UTAMA_LEMBUT = new Color(0xDCE8FB);
+    public static final Color HEADER = new Color(0x0B2A5B);
     public static final Color BAHAYA = new Color(0xD92D20);
     public static final Color BAHAYA_LEMBUT = new Color(0xFEF3F2);
+    // efek kaca: putih tembus pandang di atas latar gradasi
+    public static final Color GLASS = new Color(255, 255, 255, 158);
+    public static final Color GLASS_TEPI = new Color(255, 255, 255, 235);
+    /** Perkiraan warna isi kartu kaca; dipakai panel di dalam kartu agar sudut isian teks menyatu. */
+    /** Warna latar tabel: putih sedikit kebiruan agar menyatu dengan kartu kaca. */
+    public static final Color TABEL = new Color(0xF7FAFF);
+    public static final Color ISI_KARTU = new Color(0xEEF4FD);
 
     public static final int RADIUS = 10;
     public static final int TINGGI_KONTROL = 38;
@@ -47,7 +54,10 @@ public final class Tema {
 
     // ---------- Instalasi ----------
     public static void install() {
-        System.setProperty("awt.useSystemAAFontSettings", "on");
+        // Grayscale anti-aliasing: LCD/subpixel AA memakai warna latar komponen (putih) untuk
+        // menghaluskan tepi huruf, sehingga label transparan di atas gradasi biru tampak
+        // berkerangka putih. "gasp" membuat tepi huruf menyatu dengan latar sebenarnya.
+        System.setProperty("awt.useSystemAAFontSettings", "gasp");
         System.setProperty("swing.aatext", "true");
         System.setProperty("swing.boldMetal", "false");
         try {
@@ -94,15 +104,15 @@ public final class Tema {
         UIManager.put("List.selectionForeground", teks);
         UIManager.put("ComboBox.selectionBackground", pilih);
         UIManager.put("ComboBox.selectionForeground", teks);
-        UIManager.put("TextField.selectionBackground", new ColorUIResource(new Color(0xB6E3EE)));
+        UIManager.put("TextField.selectionBackground", new ColorUIResource(new Color(0xBFD3F5)));
         UIManager.put("TextField.selectionForeground", teks);
-        UIManager.put("PasswordField.selectionBackground", new ColorUIResource(new Color(0xB6E3EE)));
-        UIManager.put("FormattedTextField.selectionBackground", new ColorUIResource(new Color(0xB6E3EE)));
+        UIManager.put("PasswordField.selectionBackground", new ColorUIResource(new Color(0xBFD3F5)));
+        UIManager.put("FormattedTextField.selectionBackground", new ColorUIResource(new Color(0xBFD3F5)));
         UIManager.put("TextField.caretForeground", new ColorUIResource(UTAMA));
         UIManager.put("PasswordField.caretForeground", new ColorUIResource(UTAMA));
-        UIManager.put("TextField.inactiveBackground", new ColorUIResource(new Color(0xF1F5F9)));
+        UIManager.put("TextField.inactiveBackground", new ColorUIResource(new Color(0xE8EFFB)));
         UIManager.put("TextField.inactiveForeground", new ColorUIResource(REDUP));
-        UIManager.put("PasswordField.inactiveBackground", new ColorUIResource(new Color(0xF1F5F9)));
+        UIManager.put("PasswordField.inactiveBackground", new ColorUIResource(new Color(0xE8EFFB)));
 
         Border isian = new BorderIsian();
         UIManager.put("TextField.border", isian);
@@ -160,15 +170,15 @@ public final class Tema {
         for (Component k : c.getComponents()) {
             boolean dalam = dalamKartu;
             if (k instanceof JPanel p) {
-                boolean kartu = p.getBorder() instanceof BorderKartu;
+                boolean kartu = p.getBorder() instanceof BorderKartu || p instanceof PanelKaca;
                 dalam = dalamKartu || kartu;
-                p.setOpaque(true);
-                p.setBackground(dalam ? SURFACE : BG);
+                p.setOpaque(false); // latar gradasi dan lapisan kaca terlihat dari belakang
+                p.setBackground(dalam ? ISI_KARTU : BG);
             } else if (k instanceof JRadioButton || k instanceof JCheckBox) {
                 ((JComponent) k).setOpaque(false);
             }
             if (k instanceof JScrollPane sp) {
-                sp.getViewport().setBackground(SURFACE);
+                sp.getViewport().setBackground(TABEL);
             }
             if (k instanceof Container cc && !(k instanceof JTable) && !(k instanceof JSpinner)
                     && !(k instanceof JComboBox)) rapikan(cc, dalam);
@@ -188,19 +198,17 @@ public final class Tema {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            RoundRectangle2D.Float kartu = new RoundRectangle2D.Float(x + .5f, y + .5f, w - 1, h - 1, 14, 14);
-            Area luar = new Area(new Rectangle(x, y, w, h));
-            luar.subtract(new Area(kartu));
-            g2.setColor(BG);
-            g2.fill(luar);
-            g2.setColor(BORDER);
+            RoundRectangle2D.Float kartu = new RoundRectangle2D.Float(x + .5f, y + .5f, w - 1, h - 1, 22, 22);
+            g2.setColor(GLASS);
+            g2.fill(kartu);
+            g2.setColor(GLASS_TEPI);
             g2.draw(kartu);
             if (judul != null && !judul.isEmpty()) {
                 g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g2.setFont(font(Font.BOLD, 14f));
+                g2.setFont(font(Font.BOLD, 16f));
                 g2.setColor(TEKS);
                 g2.drawString(judul, x + 16, y + 28);
-                g2.setColor(new Color(0xEDF1F5));
+                g2.setColor(new Color(10, 71, 163, 38));
                 g2.drawLine(x + 16, y + 38, x + w - 17, y + 38);
             }
             g2.dispose();
@@ -271,7 +279,7 @@ public final class Tema {
             Color isi, garis, teks;
             switch (varian) {
                 case "sekunder" -> {
-                    isi = tekan ? new Color(0xE5ECF1) : sorot ? new Color(0xF1F6F9) : SURFACE;
+                    isi = tekan ? new Color(0xDCE8FB) : sorot ? new Color(0xEEF4FD) : new Color(255, 255, 255, 235);
                     garis = sorot ? UTAMA : BORDER_KUAT;
                     teks = UTAMA_GELAP;
                 }
@@ -286,13 +294,13 @@ public final class Tema {
                     teks = Color.WHITE;
                 }
                 default -> {
-                    isi = tekan ? new Color(0x084C5E) : sorot ? UTAMA_GELAP : UTAMA;
+                    isi = tekan ? new Color(0x062F6B) : sorot ? UTAMA_GELAP : UTAMA;
                     garis = isi;
                     teks = Color.WHITE;
                 }
             }
             if (!aktif) {
-                if (varian.equals("utama")) { isi = new Color(0xCBD5E1); garis = isi; teks = Color.WHITE; }
+                if (varian.equals("utama")) { isi = new Color(0xB8C7E3); garis = isi; teks = Color.WHITE; }
                 else { isi = new Color(0xF8FAFC); garis = BORDER; teks = new Color(0x94A3B8); }
             }
 
@@ -309,7 +317,7 @@ public final class Tema {
             if (b.hasFocus() && aktif && !m.isPressed() && !varian.equals("ghost")) {
                 g2.setColor(new Color(UTAMA.getRed(), UTAMA.getGreen(), UTAMA.getBlue(), 70));
                 g2.setStroke(new BasicStroke(2f));
-                g2.draw(new RoundRectangle2D.Float(-1.5f, -1.5f, w + 2, h + 2, RADIUS * 2 + 3, RADIUS * 2 + 3));
+                g2.draw(new RoundRectangle2D.Float(2f, 2f, w - 4, h - 4, RADIUS * 2 - 2, RADIUS * 2 - 2));
             }
             g2.setFont(b.getFont());
             FontMetrics fm = g2.getFontMetrics();
@@ -328,9 +336,9 @@ public final class Tema {
 
         @Override protected void installDefaults() {
             super.installDefaults();
-            tabInsets = new Insets(13, 20, 12, 20);
+            tabInsets = new Insets(11, 20, 11, 20);
             selectedTabPadInsets = new Insets(0, 0, 0, 0);
-            tabAreaInsets = new Insets(0, 12, 0, 12);
+            tabAreaInsets = new Insets(10, 26, 6, 26);
             contentBorderInsets = new Insets(0, 0, 0, 0);
             tabPane.setOpaque(false);
             tabPane.setFocusable(false);
@@ -339,11 +347,14 @@ public final class Tema {
         @Override public void paint(Graphics g, JComponent c) {
             if (tabPane.getTabCount() > 0) {
                 Rectangle r = getTabBounds(tabPane, 0);
-                int h = r.y + r.height;
-                g.setColor(SURFACE);
-                g.fillRect(0, 0, c.getWidth(), h);
-                g.setColor(BORDER);
-                g.fillRect(0, h - 1, c.getWidth(), 1);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                RoundRectangle2D.Float strip = new RoundRectangle2D.Float(20.5f, r.y - 5.5f, c.getWidth() - 41, r.height + 11, 22, 22);
+                g2.setColor(GLASS);
+                g2.fill(strip);
+                g2.setColor(GLASS_TEPI);
+                g2.draw(strip);
+                g2.dispose();
             }
             super.paint(g, c);
         }
@@ -355,7 +366,7 @@ public final class Tema {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(UTAMA);
-            g2.fillRoundRect(x + 10, y + h - 3, w - 20, 3, 3, 3);
+            g2.fillRoundRect(x + 2, y, w - 4, h, 16, 16);
             g2.dispose();
         }
 
@@ -368,9 +379,16 @@ public final class Tema {
                                            Rectangle tr, boolean sel) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            g2.setFont(font(Font.BOLD, 13.5f));
-            g2.setColor(sel ? UTAMA : REDUP);
-            g2.drawString(title, tr.x, tr.y + fm.getAscent());
+            Font f = font(Font.BOLD, 13.5f);
+            g2.setFont(f);
+            FontMetrics f2 = g2.getFontMetrics(f);
+            // Pusatkan tepat di tengah pil biru. Kotak teks bawaan BasicTabbedPaneUI dihitung
+            // memakai font lain, sehingga bila dipakai apa adanya teks bisa bergeser ke kanan.
+            Rectangle b = getTabBounds(tabPane, i);
+            int tx = b.x + (b.width - f2.stringWidth(title)) / 2;
+            int ty = b.y + (b.height - f2.getHeight()) / 2 + f2.getAscent();
+            g2.setColor(sel ? Color.WHITE : REDUP);
+            g2.drawString(title, tx, ty);
             g2.dispose();
         }
 
@@ -395,7 +413,7 @@ public final class Tema {
             if (r.isEmpty() || !scrollbar.isEnabled()) return;
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(isThumbRollover() || isDragging ? new Color(0x94A3B8) : new Color(0xCBD5E1));
+            g2.setColor(isThumbRollover() || isDragging ? new Color(0x7C9AD0) : new Color(0xB4C8EE));
             g2.fillRoundRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 8, 8);
             g2.dispose();
         }
@@ -404,6 +422,15 @@ public final class Tema {
     // ---------- Combo box ----------
     public static class ComboUI extends BasicComboBoxUI {
         public static ComponentUI createUI(JComponent c) { return new ComboUI(); }
+
+        @Override public void paint(Graphics g, JComponent c) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(comboBox.isEnabled() ? SURFACE : new Color(0xE8EFFB));
+            g2.fill(new RoundRectangle2D.Float(.5f, .5f, c.getWidth() - 1, c.getHeight() - 1, 9, 9));
+            g2.dispose();
+            super.paint(g, c);
+        }
 
         @Override protected void installDefaults() {
             super.installDefaults();
@@ -432,7 +459,7 @@ public final class Tema {
         }
 
         @Override public void paintCurrentValueBackground(Graphics g, Rectangle bounds, boolean hasFocus) {
-            g.setColor(comboBox.isEnabled() ? SURFACE : new Color(0xF1F5F9));
+            g.setColor(comboBox.isEnabled() ? SURFACE : new Color(0xE8EFFB));
             g.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
         }
 

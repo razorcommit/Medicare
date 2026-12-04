@@ -102,8 +102,29 @@ public class DokterService {
         return d;
     }
 
-    public void resetPasswordDokter(Dokter dokter, String passwordBaru) {
-        User u = getAkunDokter(dokter);
+    /** Mengubah data dokter tanpa mengganti NIK (NIK dipakai sebagai kunci relasi riwayat). */
+    public void ubahDokter(Dokter dokter, String nama, String noHp, Poli poli, String jadwal) {
+        if (dokter == null || !data.daftarDokter.contains(dokter))
+            throw new IllegalArgumentException("Dokter tidak ditemukan.");
+        nama = nama == null ? "" : nama.trim();
+        noHp = noHp == null ? "" : noHp.trim();
+        jadwal = jadwal == null ? "" : jadwal.trim();
+        if (nama.isEmpty()) throw new IllegalArgumentException("Nama dokter wajib diisi.");
+        if (!noHp.isEmpty() && !noHp.matches("\\d{8,15}"))
+            throw new IllegalArgumentException("No. HP harus 8-15 digit angka.");
+        if (poli == null) throw new IllegalArgumentException("Poli wajib dipilih.");
+        if (jadwal.isEmpty()) throw new IllegalArgumentException("Jadwal praktik wajib diisi (mis. Senin-Jumat 08:00-12:00).");
+        dokter.setNama(nama);
+        dokter.setNoHp(noHp);
+        dokter.setPoli(poli);
+        dokter.setJadwal(jadwal);
+        User akun = getAkunDokter(dokter);
+        if (akun != null) akun.setNamaTampil(nama);
+        lepasPanggilanTidakValid();
+        konteks.simpan();
+    }
+
+    public void resetPasswordDokter(Dokter dokter, String passwordBaru) {        User u = getAkunDokter(dokter);
         if (u == null) throw new IllegalStateException("Akun untuk " + dokter.getNama() + " tidak ditemukan.");
         AuthService.validasiPassword(passwordBaru);
         u.setPassword(passwordBaru);

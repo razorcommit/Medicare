@@ -91,9 +91,36 @@ public final class KoneksiDatabase {
                     nama TEXT NOT NULL,
                     satuan TEXT NOT NULL,
                     harga REAL NOT NULL DEFAULT 0,
-                    stok INTEGER NOT NULL DEFAULT 0
+                    stok INTEGER NOT NULL DEFAULT 0,
+                    batas_minimal INTEGER NOT NULL DEFAULT 20
                 );
             """);
+
+            // Database lama belum punya kolom batas_minimal; tambahkan tanpa menghapus data.
+            boolean batasBaru = false;
+            try {
+                st.executeUpdate("ALTER TABLE obat ADD COLUMN batas_minimal INTEGER NOT NULL DEFAULT 20;");
+                batasBaru = true;
+            } catch (SQLException ignored) {}
+
+            // Saat kolom baru ditambahkan, isi batas minimal data contoh agar sesuai rancangan.
+            if (batasBaru) {
+                st.executeUpdate("""
+                    UPDATE obat SET batas_minimal = CASE kode
+                        WHEN 'OB001' THEN 50
+                        WHEN 'OB002' THEN 50
+                        WHEN 'OB003' THEN 30
+                        WHEN 'OB004' THEN 20
+                        WHEN 'OB005' THEN 40
+                        WHEN 'OB006' THEN 30
+                        WHEN 'OB007' THEN 10
+                        WHEN 'OB008' THEN 10
+                        WHEN 'OB009' THEN 10
+                        WHEN 'OB010' THEN 15
+                        ELSE batas_minimal END
+                    WHERE kode IN ('OB001','OB002','OB003','OB004','OB005','OB006','OB007','OB008','OB009','OB010');
+                """);
+            }
 
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS riwayat_stok (
@@ -183,6 +210,16 @@ public final class KoneksiDatabase {
                     dokter_pengganti_nik TEXT NOT NULL,
                     tanggal TEXT NOT NULL,
                     alasan TEXT
+                );
+            """);
+
+            st.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS pengeluaran (
+                    id TEXT PRIMARY KEY,
+                    tanggal TEXT NOT NULL,
+                    kategori TEXT NOT NULL,
+                    keterangan TEXT,
+                    jumlah REAL NOT NULL DEFAULT 0
                 );
             """);
 

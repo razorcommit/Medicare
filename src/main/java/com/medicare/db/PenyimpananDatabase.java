@@ -67,14 +67,15 @@ public class PenyimpananDatabase {
             // 3. Muat Obat
             Map<String, Obat> obatByKode = new HashMap<>();
             try (Statement st = conn.createStatement();
-                 ResultSet rs = st.executeQuery("SELECT kode, nama, satuan, harga, stok FROM obat")) {
+                 ResultSet rs = st.executeQuery("SELECT kode, nama, satuan, harga, stok, batas_minimal FROM obat")) {
                 while (rs.next()) {
                     String kode = rs.getString("kode");
                     String nama = rs.getString("nama");
                     String satuan = rs.getString("satuan");
                     double harga = rs.getDouble("harga");
                     int stok = rs.getInt("stok");
-                    Obat o = new Obat(kode, nama, satuan, harga, stok);
+                    int batasMinimal = rs.getInt("batas_minimal");
+                    Obat o = new Obat(kode, nama, satuan, harga, stok, batasMinimal);
                     data.getDaftarObat().add(o);
                     obatByKode.put(kode, o);
                 }
@@ -202,7 +203,18 @@ public class PenyimpananDatabase {
                 }
             }
 
-            // 9. Muat Counters
+            // 9. Muat Pengeluaran
+            try (Statement st = conn.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT id, tanggal, kategori, keterangan, jumlah FROM pengeluaran")) {
+                while (rs.next()) {
+                    LocalDate tanggal = LocalDate.parse(rs.getString("tanggal"));
+                    KategoriPengeluaran kategori = KategoriPengeluaran.valueOf(rs.getString("kategori"));
+                    data.getDaftarPengeluaran().add(new Pengeluaran(rs.getString("id"), tanggal, kategori,
+                            rs.getString("keterangan"), rs.getDouble("jumlah")));
+                }
+            }
+
+            // 10. Muat Counters
             try (Statement st = conn.createStatement();
                  ResultSet rs = st.executeQuery("SELECT kunci, nilai FROM counters")) {
                 while (rs.next()) {
@@ -262,14 +274,16 @@ public class PenyimpananDatabase {
 
                 // Simpan / update Obat
                 try (PreparedStatement ps = conn.prepareStatement(
-                        "INSERT INTO obat (kode, nama, satuan, harga, stok) VALUES (?, ?, ?, ?, ?) " +
-                        "ON CONFLICT(kode) DO UPDATE SET nama=excluded.nama, satuan=excluded.satuan, harga=excluded.harga, stok=excluded.stok")) {
+                        "INSERT INTO obat (kode, nama, satuan, harga, stok, batas_minimal) VALUES (?, ?, ?, ?, ?, ?) " +
+                        "ON CONFLICT(kode) DO UPDATE SET nama=excluded.nama, satuan=excluded.satuan, harga=excluded.harga, " +
+                        "stok=excluded.stok, batas_minimal=excluded.batas_minimal")) {
                     for (Obat o : data.getDaftarObat()) {
                         ps.setString(1, o.getKode());
                         ps.setString(2, o.getNama());
                         ps.setString(3, o.getSatuan());
                         ps.setDouble(4, o.getHarga());
                         ps.setInt(5, o.getStok());
+                        ps.setInt(6, o.getBatasMinimal());
                         ps.addBatch();
                     }
                     ps.executeBatch();
@@ -394,6 +408,23 @@ public class PenyimpananDatabase {
                             ps.executeUpdate();
                         }
                     }
+                }
+
+                // Simpan Pengeluaran
+                try (Statement st = conn.createStatement()) {
+                    st.executeUpdate("DELETE FROM pengeluaran");
+                }
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "INSERT INTO pengeluaran (id, tanggal, kategori, keterangan, jumlah) VALUES (?, ?, ?, ?, ?)")) {
+                    for (Pengeluaran p : data.getDaftarPengeluaran()) {
+                        ps.setString(1, p.getId());
+                        ps.setString(2, p.getTanggal().toString());
+                        ps.setString(3, p.getKategori().name());
+                        ps.setString(4, p.getKeterangan());
+                        ps.setDouble(5, p.getJumlah());
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
                 }
 
                 // Simpan Counters

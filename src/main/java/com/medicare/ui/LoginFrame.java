@@ -8,56 +8,83 @@ import java.awt.*;
 
 public class LoginFrame extends JFrame {
     private final KlinikService service;
-    private final JTextField tfUser = new JTextField(18);
-    private final KolomPassword tfPass = new KolomPassword(18);
+    private final JTextField tfUser = UiUtil.kolomCari(18, "Contoh: admin");
+    private final KolomPassword tfPass = new KolomPassword(18, "Masukkan password");
 
     public LoginFrame(KlinikService service) {
-        super("MEDICORE - Login");
+        super("Medicare - Login");
         this.service = service;
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
-        JPanel root = new JPanel(new GridLayout(1, 2));
-        root.add(buatSisiMerek());
-        root.add(buatSisiForm());
+        LatarKaca root = new LatarKaca(new GridBagLayout());
+        GridBagConstraints g = new GridBagConstraints();
+        g.gridx = 0;
+        g.gridy = 0;
+        g.weightx = 1;
+        g.weighty = 1;
+        g.fill = GridBagConstraints.NONE;
+        g.anchor = GridBagConstraints.CENTER;
+        root.add(buatIsiTengah(), g);
         setContentPane(root);
-        setSize(820, 500);
+        setSize(920, 560);
         setResizable(false);
         setLocationRelativeTo(null);
     }
 
+    /**
+     * Baris isi login: blok merek dan kartu masuk disusun sebagai satu kelompok.
+     * Kelompok ini diletakkan tepat di tengah jendela, sehingga sisa ruang kiri dan
+     * kanan selalu sama besar.
+     */
+    private JComponent buatIsiTengah() {
+        JPanel baris = new JPanel(new GridBagLayout());
+        baris.setOpaque(false);
+
+        GridBagConstraints b = new GridBagConstraints();
+        b.gridy = 0;
+        b.anchor = GridBagConstraints.CENTER;
+
+        b.gridx = 0;
+        b.insets = new Insets(0, 0, 0, 0);
+        baris.add(buatSisiMerek(), b);
+
+        b.gridx = 1;
+        b.insets = new Insets(0, 58, 0, 0);
+        baris.add(buatSisiForm(), b);
+        return baris;
+    }
+
     private JComponent buatSisiMerek() {
-        JPanel p = new JPanel(new GridBagLayout()) {
-            @Override protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setPaint(new GradientPaint(0, 0, Tema.HEADER, getWidth(), getHeight(), Tema.UTAMA));
-                g2.fillRect(0, 0, getWidth(), getHeight());
-                g2.setColor(new Color(255, 255, 255, 14));
-                g2.fillOval(-90, getHeight() - 200, 320, 320);
-                g2.fillOval(getWidth() - 150, -110, 280, 280);
-                g2.dispose();
-            }
-        };
-        p.setOpaque(false);
         JPanel isi = new JPanel();
         isi.setOpaque(false);
         isi.setLayout(new BoxLayout(isi, BoxLayout.Y_AXIS));
 
-        Logo logo = new Logo(56);
-        logo.setAlignmentX(Component.LEFT_ALIGNMENT);
+        Logo logo = Logo.penuh(310);
+        logo.setAlignmentX(Component.CENTER_ALIGNMENT);
         isi.add(logo);
-        isi.add(Box.createVerticalStrut(18));
-        isi.add(label("MEDICORE", 30f, Font.BOLD, Color.WHITE));
-        isi.add(Box.createVerticalStrut(6));
-        isi.add(label("Sistem Informasi Manajemen Klinik", 13.5f, Font.PLAIN, new Color(0xCDE6ED)));
-        isi.add(Box.createVerticalStrut(30));
-        for (String s : new String[]{"Pendaftaran & antrean pasien", "Pemeriksaan dan resep dokter",
-                "Pelayanan obat & stok apotek", "Pembayaran dan riwayat transaksi"}) {
-            isi.add(label("✓  " + s, 13f, Font.PLAIN, Color.WHITE));
-            isi.add(Box.createVerticalStrut(9));
+        isi.add(Box.createVerticalStrut(26));
+
+        // Daftar fitur dibuat sebagai satu blok tersendiri, lalu blok itu dipusatkan
+        // di bawah logo. Barisnya sendiri tetap rata kiri agar mudah dibaca.
+        JPanel fiturPanel = new JPanel();
+        fiturPanel.setOpaque(false);
+        fiturPanel.setLayout(new BoxLayout(fiturPanel, BoxLayout.Y_AXIS));
+        fiturPanel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        String[] fitur = {"Pendaftaran dan antrean pasien", "Pemeriksaan dan resep dokter",
+                "Pelayanan obat dan stok apotek", "Pembayaran dan riwayat transaksi",
+                "Laporan keuangan klinik"};
+        IkonFitur.Jenis[] ikon = IkonFitur.Jenis.values();
+        for (int i = 0; i < fitur.length; i++) {
+            JLabel l = label(fitur[i], 14f, Font.BOLD, Tema.TEKS);
+            l.setIcon(new IkonFitur(ikon[i], 34));
+            l.setIconTextGap(14);
+            l.setAlignmentX(Component.LEFT_ALIGNMENT);
+            fiturPanel.add(l);
+            fiturPanel.add(Box.createVerticalStrut(i == fitur.length - 1 ? 0 : 12));
         }
-        p.add(isi);
-        return p;
+        fiturPanel.setMaximumSize(fiturPanel.getPreferredSize());
+        isi.add(fiturPanel);
+        return isi;
     }
 
     private JLabel label(String t, float size, int gaya, Color warna) {
@@ -69,15 +96,14 @@ public class LoginFrame extends JFrame {
     }
 
     private JComponent buatSisiForm() {
-        JPanel p = new JPanel(new GridBagLayout());
-        p.setBackground(Tema.SURFACE);
+        PanelKaca p = new PanelKaca(new GridBagLayout());
         JPanel f = new JPanel();
         f.setOpaque(false);
         f.setLayout(new BoxLayout(f, BoxLayout.Y_AXIS));
 
-        f.add(label("Selamat datang", 24f, Font.BOLD, Tema.TEKS));
+        f.add(label("Masuk", 25f, Font.BOLD, Tema.TEKS));
         f.add(Box.createVerticalStrut(4));
-        f.add(label("Masuk untuk melanjutkan ke MEDICORE", 13f, Font.PLAIN, Tema.REDUP));
+        f.add(label("Gunakan akun sesuai peran Anda.", 13f, Font.PLAIN, Tema.REDUP));
         f.add(Box.createVerticalStrut(24));
         f.add(label("Username", 12.5f, Font.BOLD, Tema.TEKS));
         f.add(Box.createVerticalStrut(6));
@@ -109,18 +135,26 @@ public class LoginFrame extends JFrame {
         btn.setAlignmentX(Component.LEFT_ALIGNMENT);
         btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, Tema.TINGGI_KONTROL));
         f.add(btn);
-        f.add(Box.createVerticalStrut(22));
+        f.add(Box.createVerticalStrut(18));
 
-        String statusDb = service.isMenggunakanDatabase()
-                ? "<br><span style='color:#16A34A'>● Database SQLite Aktif (medicare.db)</span>"
-                : "<br><span style='color:#D97706'>● Penyimpanan Cadangan (File .dat)</span>";
-        JLabel hint = new JLabel("<html><span style='color:#64748B'>Akun demo: <b>admin</b>/admin123, <b>sari</b>/dokter123,"
-                + "<br><b>apoteker</b>/apoteker123, <b>kasir</b>/kasir123</span>" + statusDb + "</html>");
-        hint.setFont(Tema.font(Font.PLAIN, 12f));
-        hint.setAlignmentX(Component.LEFT_ALIGNMENT);
-        f.add(hint);
+        PanelKaca demo = new PanelKaca(new BorderLayout(0, 5));
+        demo.solid(new Color(0xE9F1FC));
+        demo.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
+        demo.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel judulDemo = label("Akun demo", 12f, Font.PLAIN, Tema.REDUP);
+        JLabel isiDemo = new JLabel("<html><span style='color:#0B2A5B'>"
+                + "<b>admin</b> / admin123 &nbsp;·&nbsp; <b>sari</b> / dokter123<br>"
+                + "<b>apoteker</b> / apoteker123 &nbsp;·&nbsp; <b>kasir</b> / kasir123<br>"
+                + "<b>finance</b> / finance123</span></html>");
+        isiDemo.setFont(Tema.font(Font.PLAIN, 12f));
+        demo.add(judulDemo, BorderLayout.NORTH);
+        demo.add(isiDemo, BorderLayout.CENTER);
+        f.add(demo);
 
-        f.setPreferredSize(new Dimension(320, 410));
+        f.setAlignmentX(Component.LEFT_ALIGNMENT);
+        Dimension ukuranIsi = f.getPreferredSize();
+        f.setPreferredSize(new Dimension(330, ukuranIsi.height));
+        p.setBorder(BorderFactory.createEmptyBorder(28, 36, 28, 36));
         p.add(f);
 
         btn.addActionListener(e -> login());

@@ -21,7 +21,7 @@ public class User implements Serializable {
     private final String username;
     private String salt;
     private String hash;
-    private final String namaTampil;
+    private String namaTampil;
     private final Role role;
     private final Dokter dokter; // null kecuali role DOKTER
     private String nik; // untuk verifikasi lupa password akun non-dokter (dokter memakai NIK pada objek Dokter)
@@ -86,6 +86,7 @@ public class User implements Serializable {
 
     public String getUsername() { return username; }
     public String getNamaTampil() { return namaTampil; }
+    public void setNamaTampil(String namaTampil) { this.namaTampil = namaTampil; }
     public Role getRole() { return role; }
     public Dokter getDokter() { return dokter; }
     public String getSalt() { return salt; }

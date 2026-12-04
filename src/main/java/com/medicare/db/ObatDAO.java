@@ -13,7 +13,7 @@ import java.util.List;
 
 /** DAO tabel `obat`: seluruh SQL persediaan obat ada di sini. Setiap perubahan stok ikut dicatat ke riwayat_stok. */
 public class ObatDAO {
-    private static final String KOLOM = "kode, nama, satuan, harga, stok";
+    private static final String KOLOM = "kode, nama, satuan, harga, stok, batas_minimal";
 
     public List<Obat> getAll() {
         List<Obat> hasil = new ArrayList<>();
@@ -61,12 +61,13 @@ public class ObatDAO {
             conn.setAutoCommit(false);
             try {
                 try (PreparedStatement ps = conn.prepareStatement(
-                        "INSERT INTO obat (" + KOLOM + ") VALUES (?, ?, ?, ?, ?)")) {
+                        "INSERT INTO obat (" + KOLOM + ") VALUES (?, ?, ?, ?, ?, ?)")) {
                     ps.setString(1, o.getKode());
                     ps.setString(2, o.getNama());
                     ps.setString(3, o.getSatuan());
                     ps.setDouble(4, o.getHarga());
                     ps.setInt(5, o.getStok());
+                    ps.setInt(6, o.getBatasMinimal());
                     ps.executeUpdate();
                 }
                 if (o.getStok() > 0) {
@@ -125,6 +126,23 @@ public class ObatDAO {
         }
     }
 
+    /** Mengubah data obat (nama, satuan, harga, batas minimal) tanpa mengubah jumlah stok. */
+    public void ubah(String kode, String nama, String satuan, double harga, int batasMinimal) {
+        KoneksiDatabase.inisialisasiSkema();
+        try (Connection conn = KoneksiDatabase.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "UPDATE obat SET nama = ?, satuan = ?, harga = ?, batas_minimal = ? WHERE kode = ?")) {
+            ps.setString(1, nama);
+            ps.setString(2, satuan);
+            ps.setDouble(3, harga);
+            ps.setInt(4, batasMinimal);
+            ps.setString(5, kode);
+            if (ps.executeUpdate() == 0) throw new SQLException("Obat " + kode + " tidak ada di database.");
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal mengubah data obat.", e);
+        }
+    }
+
     private Obat cariSatu(String sql, String parameter) {
         try (Connection conn = KoneksiDatabase.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -139,6 +157,6 @@ public class ObatDAO {
 
     private Obat dariBaris(ResultSet rs) throws SQLException {
         return new Obat(rs.getString("kode"), rs.getString("nama"), rs.getString("satuan"),
-                rs.getDouble("harga"), rs.getInt("stok"));
+                rs.getDouble("harga"), rs.getInt("stok"), rs.getInt("batas_minimal"));
     }
 }

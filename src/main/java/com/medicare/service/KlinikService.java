@@ -24,6 +24,7 @@ public class KlinikService {
     private final PemeriksaanService pemeriksaan;
     private final ObatService obat;
     private final KasirService kasir;
+    private final FinanceService finance;
 
     /** Lokasi file cadangan dapat diganti dengan -Dmedicore.data=/lokasi/file.dat */
     public KlinikService() {
@@ -45,6 +46,7 @@ public class KlinikService {
         pemeriksaan = new PemeriksaanService(konteks, dokter);
         obat = new ObatService(konteks);
         kasir = new KasirService(konteks);
+        finance = new FinanceService(konteks);
     }
 
     // ---------- Status penyimpanan ----------
@@ -61,6 +63,8 @@ public class KlinikService {
 
     // ---------- Login ----------
     public User login(String username, String password) { return auth.login(username, password); }
+
+    public boolean isUsernameDipakai(String username) { return auth.usernameDipakai(username); }
 
     public void resetPasswordMandiri(String username, String nik, String passwordBaru) {
         auth.resetPasswordMandiri(username, nik, passwordBaru);
@@ -81,6 +85,9 @@ public class KlinikService {
     }
 
     public void resetPasswordDokter(Dokter d, String passwordBaru) { dokter.resetPasswordDokter(d, passwordBaru); }
+    public void ubahDokter(Dokter d, String nama, String noHp, Poli poli, String jadwal) {
+        dokter.ubahDokter(d, nama, noHp, poli, jadwal);
+    }
     public void hapusDokter(Dokter d) { dokter.hapusDokter(d); }
 
     public PenggantianDokter gantiDokter(Dokter asal, Dokter pengganti, LocalDate tanggal, String alasan) {
@@ -113,6 +120,14 @@ public class KlinikService {
         return obat.tambahObatBaru(nama, satuan, harga, stokAwal);
     }
 
+    public Obat tambahObatBaru(String nama, String satuan, double harga, int stokAwal, int batasMinimal) {
+        return obat.tambahObatBaru(nama, satuan, harga, stokAwal, batasMinimal);
+    }
+
+    public Obat ubahObat(Obat o, String nama, String satuan, double harga, int batasMinimal) {
+        return obat.ubahObat(o, nama, satuan, harga, batasMinimal);
+    }
+
     public void hapusObat(Obat o) { obat.hapusObat(o); }
     public void tambahStok(Obat o, int jumlah) { obat.tambahStok(o, jumlah); }
     public void serahkanObat(Kunjungan k, String namaApoteker) { obat.serahkanObat(k, namaApoteker); }
@@ -126,4 +141,38 @@ public class KlinikService {
     public List<Kunjungan> cariRiwayat(String kata) { return kasir.cariRiwayat(kata); }
     public StatistikTransaksi getStatistikTransaksi() { return kasir.getStatistikTransaksi(); }
     public LabaRugiData getLaporanLabaRugi() { return kasir.getLaporanLabaRugi(); }
+
+    // ---------- Finance / pengeluaran ----------
+    public java.util.List<Pengeluaran> getDaftarPengeluaran() { return finance.getDaftarPengeluaran(); }
+    public java.util.List<Pengeluaran> getPengeluaranAntara(LocalDate dari, LocalDate sampai) {
+        return finance.getPengeluaranAntara(dari, sampai);
+    }
+    public Pengeluaran tambahPengeluaran(LocalDate tanggal, KategoriPengeluaran kategori,
+                                         String keterangan, double jumlah) {
+        return finance.tambahPengeluaran(tanggal, kategori, keterangan, jumlah);
+    }
+    public double getTotalPengeluaran(LocalDate dari, LocalDate sampai) {
+        return finance.getTotalPengeluaran(dari, sampai);
+    }
+    public double getTotalPemasukan(LocalDate dari, LocalDate sampai) {
+        return finance.getTotalPemasukan(dari, sampai);
+    }
+    public int getJumlahTransaksi(LocalDate dari, LocalDate sampai) {
+        return finance.getJumlahTransaksi(dari, sampai);
+    }
+    public double getPendapatanLayanan(LocalDate dari, LocalDate sampai) {
+        return finance.getPendapatanLayanan(dari, sampai);
+    }
+    public double getPendapatanObat(LocalDate dari, LocalDate sampai) {
+        return finance.getPendapatanObat(dari, sampai);
+    }
+    public java.util.Map<LocalDate, Double> getPemasukanHarian(LocalDate dari, LocalDate sampai) {
+        return finance.pemasukanHarian(dari, sampai);
+    }
+    public java.util.Map<LocalDate, Double> getPengeluaranHarian(LocalDate dari, LocalDate sampai) {
+        return finance.pengeluaranHarian(dari, sampai);
+    }
+    public java.util.Map<KategoriPengeluaran, Double> getPengeluaranPerKategori(LocalDate dari, LocalDate sampai) {
+        return finance.pengeluaranPerKategori(dari, sampai);
+    }
 }

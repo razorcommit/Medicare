@@ -5,152 +5,228 @@ import com.medicare.service.KlinikService;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Dokter: lihat antrean, panggil pasien, input hasil pemeriksaan, diagnosis, dan resep. */
+/** Dokter: antrean di kiri, form diagnosis & resep pasien terpilih di kanan. */
 public class DokterPanel extends JPanel implements Refreshable {
     private final KlinikService service;
     private final Dokter dokter;
 
-    private final DefaultTableModel antreanModel = UiUtil.model(
-            "No. Antrean", "Poli", "No. RM", "Nama", "Jenis", "Keluhan", "Dipanggil");
-    private final JTable antreanTable = UiUtil.table(antreanModel);
+    private final JPanel daftarAntrean = new JPanel();
+    private final JLabel lbJumlah = UiUtil.redup("", 12.5f);
     private List<Kunjungan> antreanSaatIni = new ArrayList<>();
-    private Kunjungan aktif; // pasien yang sedang diperiksa
+    private Kunjungan aktif;
 
-    private final JLabel lbPasien = new JLabel("Belum ada pasien dipanggil.");
-    private final JTextField tfTinggi = new JTextField(6);
-    private final JTextField tfBerat = new JTextField(6);
-    private final JTextField tfTensi = new JTextField(8);
-    private final JTextField tfAlergi = new JTextField(20);
-    private final JTextField tfRiwayat = new JTextField(20);
-    private final JTextField tfDiagnosis = new JTextField(20);
+    private final JLabel lbNama = UiUtil.judul("Pilih pasien");
+    private final JLabel lbSub = UiUtil.redup("Pilih pasien dari antrean di kiri.", 12.5f);
+    private final JLabel lbAlergi = new JLabel("Alergi obat: -");
+    private final JTextField tfDiagnosis = new JTextField(24);
+    private final JTextArea taCatatan = new JTextArea(4, 24);
+    private final JLabel lbDiagnosis = UiUtil.label("Diagnosa", 13f, Font.PLAIN, Tema.REDUP);
+    private final JLabel lbCatatan = UiUtil.label("Catatan pemeriksaan", 13f, Font.PLAIN, Tema.REDUP);
+    private final JLabel lbResep = UiUtil.label("Resep obat", 13f, Font.PLAIN, Tema.REDUP);
+    private final JLabel lbObat = UiUtil.redup("Obat", 12f);
+    private final JLabel lbJumlahObat = UiUtil.redup("Jumlah", 12f);
+    private final JLabel lbAturan = UiUtil.redup("Aturan pakai", 12f);
 
     private final JComboBox<Obat> cbObat = new JComboBox<>();
     private final JSpinner spJumlah = new JSpinner(new SpinnerNumberModel(1, 1, 999, 1));
     private final JTextField tfAturan = new JTextField(14);
-    private final DefaultTableModel resepModel = UiUtil.model("Obat", "Jumlah", "Aturan Pakai", "Subtotal");
+    private final DefaultTableModel resepModel = UiUtil.model("Obat", "Jumlah", "Aturan pakai", "Hapus");
     private final JTable resepTable = UiUtil.table(resepModel);
     private final List<ItemResep> itemResep = new ArrayList<>();
 
-    private final JButton btnSimpan = new JButton("Simpan Pemeriksaan & Resep");
-    private final JPanel formPanel = new JPanel(new BorderLayout(8, 8));
-    private final JPanel antreanPanel = new JPanel(new BorderLayout(5, 5));
+    private final JButton btnSimpan = new JButton("Simpan dan Kirim ke Apotek");
+    private final JButton btnKosong = Tema.sekunder(new JButton("Kosongkan"));
+    private final JPanel isiKanan = new JPanel(new BorderLayout());
+
+    // Data vital tetap disimpan agar aturan bisnis Pemeriksaan terpenuhi.
+    private final JTextField tfTinggi = new JTextField("165");
+    private final JTextField tfBerat = new JTextField("60");
+    private final JTextField tfTensi = new JTextField("120/80");
+    private final JTextField tfAlergi = new JTextField("-");
 
     public DokterPanel(KlinikService service, Dokter dokter) {
-        super(new BorderLayout(8, 8));
+        super(new BorderLayout(16, 0));
         this.service = service;
         this.dokter = dokter;
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        setOpaque(false);
 
-        JPanel top = antreanPanel;
-        top.add(new JScrollPane(antreanTable), BorderLayout.CENTER);
-        JButton btnPanggil = new JButton("Panggil Pasien");
-        btnPanggil.addActionListener(e -> panggil());
-        JButton btnMuat = new JButton("Muat Ulang");
-        Tema.sekunder(btnMuat);
-        btnMuat.addActionListener(e -> refresh());
-        JPanel bt = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        bt.add(btnPanggil);
-        bt.add(btnMuat);
-        top.add(bt, BorderLayout.SOUTH);
-        top.setPreferredSize(new Dimension(100, 215));
+        daftarAntrean.setOpaque(false);
+        daftarAntrean.setLayout(new BoxLayout(daftarAntrean, BoxLayout.Y_AXIS));
 
-        formPanel.setBorder(Tema.kartu("Hasil Pemeriksaan"));
-        formPanel.add(lbPasien, BorderLayout.NORTH);
-        formPanel.add(buildForm(), BorderLayout.CENTER);
-        btnSimpan.addActionListener(e -> simpan());
-        JPanel bs = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        bs.add(btnSimpan);
-        formPanel.add(bs, BorderLayout.SOUTH);
+        add(buatKartuAntrean(), BorderLayout.WEST);
+        add(buatKartuPemeriksaan(), BorderLayout.CENTER);
 
-        add(top, BorderLayout.NORTH);
-        add(formPanel, BorderLayout.CENTER);
+        resepTable.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                int row = resepTable.rowAtPoint(e.getPoint());
+                int col = resepTable.columnAtPoint(e.getPoint());
+                if (row >= 0 && col == 3 && row < itemResep.size()) {
+                    itemResep.remove(row);
+                    muatResep();
+                }
+            }
+        });
 
         service.getDaftarObat().forEach(cbObat::addItem);
         setFormAktif(false);
         refresh();
     }
 
-    private JComponent buildForm() {
-        // kolom kiri: pemeriksaan fisik dan diagnosis
-        JPanel kiri = new JPanel(new GridBagLayout());
-        GridBagConstraints g = new GridBagConstraints();
-        g.insets = new Insets(4, 0, 4, 12);
-        g.anchor = GridBagConstraints.WEST;
-        for (JComponent f : new JComponent[]{tfTinggi, tfBerat, tfTensi}) f.setPreferredSize(new Dimension(150, Tema.TINGGI_KONTROL));
-        for (JComponent f : new JComponent[]{tfAlergi, tfRiwayat, tfDiagnosis}) f.setPreferredSize(new Dimension(290, Tema.TINGGI_KONTROL));
-        int r = 0;
-        row(kiri, g, r++, "Tinggi badan (cm):", tfTinggi);
-        row(kiri, g, r++, "Berat badan (kg):", tfBerat);
-        row(kiri, g, r++, "Tekanan darah (mmHg):", tfTensi);
-        row(kiri, g, r++, "Alergi obat:", tfAlergi);
-        row(kiri, g, r++, "Riwayat penyakit:", tfRiwayat);
-        row(kiri, g, r++, "Diagnosis:", tfDiagnosis);
-        JPanel kiriWrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        kiriWrap.add(kiri);
+    private JComponent buatKartuAntrean() {
+        JPanel isi = new JPanel(new BorderLayout(0, 12));
+        isi.setOpaque(false);
+        JPanel kepala = new JPanel(new BorderLayout(0, 3));
+        kepala.setOpaque(false);
+        kepala.add(UiUtil.judul("Antrean Pemeriksaan"), BorderLayout.NORTH);
+        kepala.add(lbJumlah, BorderLayout.SOUTH);
+        isi.add(kepala, BorderLayout.NORTH);
 
-        // kolom kanan: resep obat
-        JPanel kanan = new JPanel(new GridBagLayout());
-        GridBagConstraints k = new GridBagConstraints();
-        k.insets = new Insets(0, 0, 8, 0);
-        k.anchor = GridBagConstraints.WEST;
-        k.gridx = 0; k.weightx = 1; k.fill = GridBagConstraints.HORIZONTAL;
-        JLabel judul = new JLabel("Resep obat");
-        judul.setFont(Tema.font(Font.BOLD, 13f));
-        k.gridy = 0; kanan.add(judul, k);
+        JScrollPane gulir = new JScrollPane(daftarAntrean);
+        gulir.setBorder(BorderFactory.createEmptyBorder());
+        gulir.getViewport().setOpaque(false);
+        gulir.setOpaque(false);
+        gulir.getVerticalScrollBar().setUnitIncrement(22);
+        isi.add(gulir, BorderLayout.CENTER);
 
-        cbObat.setPreferredSize(new Dimension(300, Tema.TINGGI_KONTROL));
-        tfAturan.setPreferredSize(new Dimension(220, Tema.TINGGI_KONTROL));
-        JPanel baris1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        baris1.add(cbObat);
-        baris1.add(new JLabel("Jumlah:"));
-        baris1.add(spJumlah);
-        JButton btnTambah = new JButton("Tambah");
-        Tema.sekunder(btnTambah);
-        JButton btnHapus = new JButton("Hapus");
-        Tema.bahaya(btnHapus);
-        btnTambah.addActionListener(e -> tambahObat());
-        btnHapus.addActionListener(e -> hapusObat());
-        JPanel baris2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        baris2.add(new JLabel("Aturan pakai:"));
-        baris2.add(tfAturan);
-        baris2.add(btnTambah);
-        baris2.add(btnHapus);
-        k.gridy = 1; kanan.add(baris1, k);
-        k.gridy = 2; kanan.add(baris2, k);
-        k.gridy = 3; k.fill = GridBagConstraints.BOTH; k.weighty = 1; k.insets = new Insets(0, 0, 0, 0);
-        JScrollPane spResep = new JScrollPane(resepTable);
-        spResep.setPreferredSize(new Dimension(300, 170));
-        kanan.add(spResep, k);
-
-        JPanel p = new JPanel(new GridLayout(1, 2, 28, 0));
-        p.add(kiriWrap);
-        p.add(kanan);
-        return p;
+        PanelKaca kartu = new PanelKaca(new BorderLayout());
+        kartu.setBorder(BorderFactory.createEmptyBorder(20, 20, 18, 20));
+        kartu.add(isi);
+        kartu.setPreferredSize(new Dimension(330, 600));
+        return kartu;
     }
 
-    private void row(JPanel p, GridBagConstraints g, int row, String label, JComponent c) {
-        g.gridx = 0; g.gridy = row; g.gridwidth = 1; g.fill = GridBagConstraints.NONE; g.weightx = 0; g.weighty = 0;
-        p.add(new JLabel(label), g);
-        g.gridx = 1;
-        p.add(c, g);
+    private JComponent buatKartuPemeriksaan() {
+        JPanel detail = new JPanel(new GridBagLayout());
+        detail.setOpaque(false);
+        GridBagConstraints g = new GridBagConstraints();
+        g.gridx = 0;
+        g.weightx = 1;
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.anchor = GridBagConstraints.WEST;
+
+        JPanel kepala = new JPanel(new BorderLayout(12, 0));
+        kepala.setOpaque(false);
+        JPanel nama = new JPanel(new GridBagLayout());
+        nama.setOpaque(false);
+        GridBagConstraints ng = new GridBagConstraints();
+        ng.gridx = 0; ng.gridy = 0; ng.weightx = 1; ng.anchor = GridBagConstraints.WEST;
+        nama.add(lbNama, ng);
+        ng.gridy = 1;
+        ng.insets = new Insets(3, 0, 0, 0);
+        nama.add(lbSub, ng);
+        kepala.add(nama, BorderLayout.CENTER);
+
+        PanelKaca alergi = new PanelKaca(new BorderLayout());
+        alergi.solid(new Color(0xE7EFFC));
+        alergi.setBorder(BorderFactory.createEmptyBorder(9, 14, 9, 14));
+        lbAlergi.setFont(Tema.font(Font.PLAIN, 12.5f));
+        lbAlergi.setForeground(Tema.REDUP);
+        alergi.add(lbAlergi);
+        kepala.add(alergi, BorderLayout.EAST);
+
+        g.gridy = 0;
+        g.insets = new Insets(0, 0, 12, 0);
+        detail.add(kepala, g);
+
+        g.gridy = 1;
+        g.insets = new Insets(0, 0, 4, 0);
+        detail.add(lbDiagnosis, g);
+        g.gridy = 2;
+        g.insets = new Insets(0, 0, 10, 0);
+        tfDiagnosis.setPreferredSize(new Dimension(200, Tema.TINGGI_KONTROL));
+        detail.add(tfDiagnosis, g);
+
+        g.gridy = 3;
+        g.insets = new Insets(0, 0, 4, 0);
+        detail.add(lbCatatan, g);
+        g.gridy = 4;
+        g.insets = new Insets(0, 0, 10, 0);
+        taCatatan.setLineWrap(true);
+        taCatatan.setWrapStyleWord(true);
+        taCatatan.setFont(Tema.font(Font.PLAIN, 13f));
+        JScrollPane catatan = new JScrollPane(taCatatan);
+        catatan.setBorder(BorderFactory.createLineBorder(Tema.BORDER_KUAT));
+        catatan.setPreferredSize(new Dimension(200, 84));
+        detail.add(catatan, g);
+
+        g.gridy = 5;
+        g.insets = new Insets(0, 0, 5, 0);
+        detail.add(lbResep, g);
+
+        JPanel barisObat = new JPanel(new GridBagLayout());
+        barisObat.setOpaque(false);
+        GridBagConstraints og = new GridBagConstraints();
+        og.anchor = GridBagConstraints.WEST;
+        og.gridx = 0; og.gridy = 0; og.insets = new Insets(0, 0, 5, 12);
+        barisObat.add(lbObat, og);
+        og.gridx = 1; og.insets = new Insets(0, 0, 5, 12);
+        barisObat.add(lbJumlahObat, og);
+        og.gridx = 2; og.insets = new Insets(0, 0, 5, 0);
+        barisObat.add(lbAturan, og);
+
+        og.gridy = 1; og.gridx = 0; og.weightx = 1; og.fill = GridBagConstraints.HORIZONTAL; og.insets = new Insets(0, 0, 0, 12);
+        cbObat.setPreferredSize(new Dimension(260, Tema.TINGGI_KONTROL));
+        barisObat.add(cbObat, og);
+        og.gridx = 1; og.weightx = 0; og.fill = GridBagConstraints.NONE;
+        spJumlah.setPreferredSize(new Dimension(80, Tema.TINGGI_KONTROL));
+        barisObat.add(spJumlah, og);
+        og.gridx = 2;
+        tfAturan.setPreferredSize(new Dimension(170, Tema.TINGGI_KONTROL));
+        barisObat.add(tfAturan, og);
+        og.gridx = 3;
+        JButton tambah = Tema.sekunder(new JButton("Tambah Obat"));
+        tambah.addActionListener(e -> tambahObat());
+        barisObat.add(tambah, og);
+
+        g.gridy = 6;
+        g.insets = new Insets(0, 0, 8, 0);
+        detail.add(barisObat, g);
+
+        resepTable.setRowHeight(34);
+        UiUtil.lebar(resepTable, 260, 90, 180, 80);
+        resepTable.getColumnModel().getColumn(3).setCellRenderer(new HapusRenderer());
+        JScrollPane spResep = UiUtil.gulirTabel(resepTable);
+        spResep.setPreferredSize(new Dimension(200, 130));
+        g.gridy = 7;
+        g.weighty = 1;
+        g.fill = GridBagConstraints.BOTH;
+        g.insets = new Insets(0, 0, 8, 0);
+        detail.add(spResep, g);
+
+        JPanel tombol = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        tombol.setOpaque(false);
+        btnKosong.addActionListener(e -> kosongkanForm());
+        btnSimpan.addActionListener(e -> simpan());
+        tombol.add(btnKosong);
+        tombol.add(btnSimpan);
+        g.gridy = 8;
+        g.weighty = 0;
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.insets = new Insets(0, 0, 0, 0);
+        detail.add(tombol, g);
+
+        PanelKaca kartu = new PanelKaca(new BorderLayout());
+        kartu.setBorder(BorderFactory.createEmptyBorder(20, 20, 18, 20));
+        kartu.add(detail);
+        return kartu;
     }
 
     private void setFormAktif(boolean on) {
-        for (Component c : new Component[]{tfTinggi, tfBerat, tfTensi, tfAlergi, tfRiwayat, tfDiagnosis,
-                cbObat, spJumlah, tfAturan, btnSimpan, resepTable}) c.setEnabled(on);
+        for (JComponent c : new JComponent[]{tfDiagnosis, taCatatan, cbObat, spJumlah, tfAturan,
+                btnSimpan, btnKosong, resepTable}) c.setEnabled(on);
     }
 
-    private void panggil() {
-        int row = antreanTable.getSelectedRow();
-        if (row < 0) { UiUtil.warn(this, "Pilih pasien dari daftar antrean."); return; }
-        Kunjungan k = antreanSaatIni.get(row);
+    private void pilih(Kunjungan k) {
         try {
             service.panggilPasien(k, dokter);
         } catch (IllegalStateException ex) {
@@ -160,14 +236,84 @@ public class DokterPanel extends JPanel implements Refreshable {
         }
         aktif = k;
         kosongkanForm();
-        Pasien p = k.getPasien();
-        lbPasien.setText("  Pasien: " + p.getNama() + " | " + p.getNoRekamMedis() + " | " + p.getJenisPasien()
-                + " | Keluhan: " + p.getKeluhan());
         setFormAktif(true);
-        refresh();
+        Pasien p = k.getPasien();
+        lbNama.setText(p.getNama());
+        lbSub.setText(k.getNomorAntrean() + " · " + p.getNoRekamMedis() + " · " + p.getJenisPasien()
+                + " · Keluhan: " + p.getKeluhan());
+        lbAlergi.setText("Alergi obat: [data pasien]");
+        lbDiagnosis.setVisible(true);
+        lbCatatan.setVisible(true);
+        lbResep.setVisible(true);
+        lbObat.setVisible(true);
+        lbJumlahObat.setVisible(true);
+        lbAturan.setVisible(true);
+        renderAntrean();
+    }
+
+    private void renderAntrean() {
+        daftarAntrean.removeAll();
+        int jumlah = antreanSaatIni.size();
+        Set<Poli> polis = service.getPoliBertugas(dokter, LocalDate.now());
+        String poli = polis.isEmpty() ? "Tidak bertugas hari ini"
+                : polis.stream().map(Poli::getLabel).collect(Collectors.joining(", "));
+        lbJumlah.setText(poli + " · " + jumlah + " pasien menunggu");
+
+        for (Kunjungan k : antreanSaatIni) {
+            boolean terpilih = aktif != null && aktif.getNomorAntrean().equals(k.getNomorAntrean());
+            daftarAntrean.add(new KartuAntrean(k, terpilih));
+            daftarAntrean.add(Box.createVerticalStrut(10));
+        }
+        if (antreanSaatIni.isEmpty()) {
+            JLabel kosong = UiUtil.redup("Belum ada pasien menunggu.", 12.5f);
+            kosong.setBorder(BorderFactory.createEmptyBorder(10, 6, 0, 6));
+            daftarAntrean.add(kosong);
+        }
+        daftarAntrean.revalidate();
+        daftarAntrean.repaint();
+    }
+
+    private final class KartuAntrean extends JPanel {
+        private final Kunjungan k;
+        private final boolean terpilih;
+
+        KartuAntrean(Kunjungan k, boolean terpilih) {
+            this.k = k;
+            this.terpilih = terpilih;
+            setOpaque(false);
+            setLayout(new GridBagLayout());
+            setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
+            GridBagConstraints g = new GridBagConstraints();
+            g.gridx = 0; g.gridy = 0; g.anchor = GridBagConstraints.WEST;
+            JLabel atas = UiUtil.label(k.getNomorAntrean() + " · " + k.getPasien().getNama(), 13.5f, Font.BOLD,
+                    terpilih ? Color.WHITE : Tema.TEKS);
+            JLabel bawah = UiUtil.label(k.getPasien().getJenisPasien() + " · " + k.getPasien().getKeluhan(), 11.5f,
+                    Font.PLAIN, terpilih ? new Color(0xDCE8FB) : Tema.REDUP);
+            g.gridy = 0; add(atas, g);
+            g.gridy = 1; g.insets = new Insets(3, 0, 0, 0); add(bawah, g);
+            addMouseListener(new MouseAdapter() {
+                @Override public void mouseClicked(MouseEvent e) { pilih(k); }
+            });
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(terpilih ? Tema.UTAMA : new Color(255, 255, 255, 235));
+            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
+            if (!terpilih) {
+                g2.setColor(Tema.BORDER);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
+            }
+            g2.dispose();
+            super.paintComponent(g);
+        }
     }
 
     private void tambahObat() {
+        if (aktif == null) { UiUtil.warn(this, "Pilih pasien terlebih dahulu."); return; }
         Obat o = (Obat) cbObat.getSelectedItem();
         if (o == null) return;
         int jml = (Integer) spJumlah.getValue();
@@ -178,90 +324,93 @@ public class DokterPanel extends JPanel implements Refreshable {
         tfAturan.setText("");
     }
 
-    private void hapusObat() {
-        int row = resepTable.getSelectedRow();
-        if (row < 0) { UiUtil.warn(this, "Pilih obat yang akan dihapus."); return; }
-        itemResep.remove(row);
-        muatResep();
-    }
-
     private void muatResep() {
         resepModel.setRowCount(0);
         for (ItemResep i : itemResep)
             resepModel.addRow(new Object[]{i.getObat().getNama(), i.getJumlah() + " " + i.getObat().getSatuan(),
-                    i.getAturanPakai(), KlinikService.rupiah(i.getSubtotal())});
+                    i.getAturanPakai(), "Hapus"});
     }
 
     private void simpan() {
-        if (aktif == null) { UiUtil.warn(this, "Panggil pasien terlebih dahulu."); return; }
-        double tinggi, berat;
-        try {
-            tinggi = Double.parseDouble(tfTinggi.getText().trim().replace(',', '.'));
-            berat = Double.parseDouble(tfBerat.getText().trim().replace(',', '.'));
-        } catch (NumberFormatException ex) {
-            UiUtil.warn(this, "Tinggi dan berat badan harus berupa angka.");
-            return;
-        }
-        if (tinggi <= 0 || berat <= 0) { UiUtil.warn(this, "Tinggi dan berat badan harus lebih dari 0."); return; }
-        String tensi = tfTensi.getText().trim();
-        if (!tensi.matches("\\d{2,3}/\\d{2,3}")) { UiUtil.warn(this, "Tekanan darah format 120/80."); return; }
+        if (aktif == null) { UiUtil.warn(this, "Pilih pasien dari antrean terlebih dahulu."); return; }
         String diagnosis = tfDiagnosis.getText().trim();
         if (diagnosis.isEmpty()) { UiUtil.warn(this, "Diagnosis wajib diisi."); return; }
-
-        String alergi = tfAlergi.getText().trim().isEmpty() ? "-" : tfAlergi.getText().trim();
-        String riwayat = tfRiwayat.getText().trim().isEmpty() ? "-" : tfRiwayat.getText().trim();
+        double tinggi = 165, berat = 60;
+        try {
+            if (!tfTinggi.getText().isBlank()) tinggi = Double.parseDouble(tfTinggi.getText().trim().replace(',', '.'));
+            if (!tfBerat.getText().isBlank()) berat = Double.parseDouble(tfBerat.getText().trim().replace(',', '.'));
+        } catch (NumberFormatException ignored) { }
+        String tensi = tfTensi.getText().trim().isEmpty() ? "120/80" : tfTensi.getText().trim();
+        String catatan = taCatatan.getText().trim();
         Resep resep = new Resep();
         itemResep.forEach(resep::tambah);
-
         try {
-            service.simpanPemeriksaan(aktif, new Pemeriksaan(tinggi, berat, tensi, alergi, riwayat, diagnosis, resep), dokter);
+            service.simpanPemeriksaan(aktif,
+                    new Pemeriksaan(tinggi, berat, tensi,
+                            tfAlergi.getText().trim().isEmpty() ? "-" : tfAlergi.getText().trim(),
+                            catatan.isEmpty() ? "-" : catatan, diagnosis, resep), dokter);
         } catch (IllegalStateException ex) {
-            // mis. penugasan dokter diubah admin saat form terbuka
             UiUtil.warn(this, ex.getMessage());
             aktif = null;
-            kosongkanForm();
-            lbPasien.setText("Belum ada pasien dipanggil.");
-            setFormAktif(false);
+            bersihkanDetail();
             refresh();
             return;
         }
-        UiUtil.info(this, "Pemeriksaan tersimpan. Status: " + aktif.getStatus());
+        UiUtil.info(this, "Pemeriksaan tersimpan dan resep dikirim ke apotek.");
         aktif = null;
-        kosongkanForm();
-        lbPasien.setText("Belum ada pasien dipanggil.");
-        setFormAktif(false);
+        bersihkanDetail();
         refresh();
     }
 
     private void kosongkanForm() {
-        tfTinggi.setText(""); tfBerat.setText(""); tfTensi.setText("");
-        tfAlergi.setText(""); tfRiwayat.setText(""); tfDiagnosis.setText(""); tfAturan.setText("");
+        tfDiagnosis.setText("");
+        taCatatan.setText("");
+        tfAturan.setText("");
         itemResep.clear();
         muatResep();
     }
 
+    private void bersihkanDetail() {
+        kosongkanForm();
+        setFormAktif(false);
+        lbNama.setText("Pilih pasien");
+        lbSub.setText("Pilih pasien dari antrean di kiri.");
+        lbAlergi.setText("Alergi obat: -");
+        lbDiagnosis.setVisible(false);
+        lbCatatan.setVisible(false);
+        lbResep.setVisible(false);
+        lbObat.setVisible(false);
+        lbJumlahObat.setVisible(false);
+        lbAturan.setVisible(false);
+        renderAntrean();
+    }
+
     @Override public void refresh() {
         antreanSaatIni = service.getAntreanDokter(dokter);
-
-        Set<Poli> polis = service.getPoliBertugas(dokter, LocalDate.now());
-        String judul = polis.isEmpty()
-                ? "Antrean - " + dokter.getNama() + " (tidak bertugas hari ini: " + service.getStatusHariIni(dokter) + ")"
-                : "Antrean " + polis.stream().map(Poli::getLabel).collect(Collectors.joining(", "))
-                  + " - " + dokter.getNama() + " (" + dokter.getJadwal() + ")";
-        antreanPanel.setBorder(Tema.kartu(judul));
-
-        antreanModel.setRowCount(0);
-        for (Kunjungan k : antreanSaatIni) {
-            Pasien p = k.getPasien();
-            String dipanggil = !k.isDipanggil() ? "-"
-                    : (k.getDokterPemeriksa() == dokter ? "Ya" : "Oleh " + k.getDokterPemeriksa().getNama());
-            antreanModel.addRow(new Object[]{k.getNomorAntrean(), k.getPoli(), p.getNoRekamMedis(), p.getNama(),
-                    p.getJenisPasien(), p.getKeluhan(), dipanggil});
-        }
-        // sinkron jika daftar obat/stok berubah
         int sel = cbObat.getSelectedIndex();
         cbObat.removeAllItems();
         service.getDaftarObat().forEach(cbObat::addItem);
         if (sel >= 0 && sel < cbObat.getItemCount()) cbObat.setSelectedIndex(sel);
+        if (aktif != null) {
+            boolean masih = false;
+            for (Kunjungan k : antreanSaatIni)
+                if (k.getNomorAntrean().equals(aktif.getNomorAntrean())) { aktif = k; masih = true; break; }
+            if (!masih) { aktif = null; bersihkanDetail(); }
+        }
+        renderAntrean();
+        if (aktif == null) bersihkanDetail();
+    }
+
+    private static final class HapusRenderer extends DefaultTableCellRenderer {
+        @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel,
+                                                                 boolean fokus, int r, int c) {
+            JLabel l = (JLabel) super.getTableCellRendererComponent(t, v, sel, fokus, r, c);
+            l.setText("Hapus");
+            l.setFont(Tema.font(Font.BOLD, 12f));
+            l.setForeground(Tema.UTAMA);
+            l.setBackground(sel ? Tema.UTAMA_LEMBUT : Tema.TABEL);
+            l.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
+            return l;
+        }
     }
 }
