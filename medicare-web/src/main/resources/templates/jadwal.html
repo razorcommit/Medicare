@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Jadwal Dokter — MediCare</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: topbar('jadwal')}"></header>
+
+<main class="wrap">
+    <div class="page-head">
+        <h1>Jadwal Dokter</h1>
+        <p>Dokter yang bertugas hari ini di masing-masing poli (terbaru).</p>
+    </div>
+
+    <div class="chips">
+        <a class="chip" th:classappend="${poliAktif == null} ? 'active' : ''" th:href="@{/jadwal}">Semua</a>
+        <a class="chip" th:each="p : ${poliList}"
+           th:classappend="${poliAktif == p.name()} ? 'active' : ''"
+           th:href="@{/jadwal(poli=${p.name()})}"
+           th:text="${p.label}">Poli</a>
+    </div>
+
+    <div class="table-wrap" th:if="${!jadwalList.isEmpty()}">
+        <table>
+            <thead>
+            <tr>
+                <th>Dokter</th>
+                <th>Poli</th>
+                <th>Hari</th>
+                <th>Jam</th>
+                <th>Status</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="j : ${jadwalList}">
+                <td><b th:text="${j.nama}">dr. Budi</b></td>
+                <td th:text="${j.poliLabel}">Poli Anak</td>
+                <td th:text="${j.hari}">Senin–Rabu</td>
+                <td th:text="${j.jam}">13:00–16:00</td>
+                <td>
+                    <span class="badge"
+                          th:classappend="${j.praktek} ? 'badge-ok' : 'badge-muted'"
+                          th:text="${j.status}">Praktek</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="empty" th:if="${jadwalList.isEmpty()}">
+        Belum ada dokter pada poli ini.
+    </div>
+
+    <div class="note mt-18">
+        Jadwal diambil langsung dari data dokter di aplikasi desktop.
+        Jam dapat berubah jika ada dokter pengganti.
+    </div>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

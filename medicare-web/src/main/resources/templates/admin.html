@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin — Pendaftaran Online</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: topbar('admin')}"></header>
+
+<main class="wrap">
+    <div class="page-head page-head-row">
+        <div>
+            <h1>Pendaftaran Online</h1>
+            <p>200 pendaftaran terbaru yang masuk dari web.</p>
+        </div>
+        <form th:action="@{/admin/logout}" method="post">
+            <button class="btn btn-outline btn-sm" type="submit">Keluar</button>
+        </form>
+    </div>
+
+    <div class="empty" th:if="${daftar.isEmpty()}">Belum ada pendaftaran dari web.</div>
+
+    <div class="table-wrap" th:if="${!daftar.isEmpty()}">
+        <table>
+            <thead>
+            <tr>
+                <th>Kode</th>
+                <th>Waktu</th>
+                <th>Nama</th>
+                <th>NIK</th>
+                <th>Poli</th>
+                <th>Dokter</th>
+                <th>No. RM</th>
+                <th>Antrean</th>
+                <th>Status</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="p : ${daftar}">
+                <td th:text="${p.kodeTiket}">ONL</td>
+                <td th:text="${p.waktuLabel}">Waktu</td>
+                <td th:text="${p.nama}">Nama</td>
+                <td th:text="${p.nik}">NIK</td>
+                <td th:text="${p.poliLabel}">Poli</td>
+                <td th:text="${p.dokterNama}">Dokter</td>
+                <td th:text="${p.noRekamMedis}">RM</td>
+                <td th:text="${p.nomorAntrean}">A-001</td>
+                <td>
+                    <span class="badge"
+                          th:classappend="${p.selesai} ? 'badge-ok' : 'badge-wait'"
+                          th:text="${p.statusLabel}">Status</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="note mt-18">
+        Status diambil langsung dari tabel <strong>kunjungan</strong>, jadi akan berubah
+        mengikuti proses di aplikasi desktop (dokter, apotek, kasir).
+    </div>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

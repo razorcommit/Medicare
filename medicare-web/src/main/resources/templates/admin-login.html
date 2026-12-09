@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin — MediCare</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: topbar('admin')}"></header>
+
+<main class="wrap">
+    <div class="panel" style="max-width:420px;margin:24px auto 0">
+        <div class="panel-band">Admin</div>
+        <div class="panel-body">
+            <h3 style="margin-top:0">Masuk Admin</h3>
+            <p class="hint">Halaman ini hanya untuk melihat pendaftaran yang masuk dari web.</p>
+
+            <form th:action="@{/admin/login}" method="post">
+                <div class="alert" th:if="${error}" th:text="${error}"></div>
+                <div class="field">
+                    <label for="password">Password</label>
+                    <input id="password" type="password" name="password" required autofocus>
+                </div>
+                <button class="btn btn-blue btn-block" type="submit">Masuk</button>
+            </form>
+
+            <div class="note mt-12">
+                Password default: <strong>admin123</strong> (ubah lewat <code>app.admin.password</code>).
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>
