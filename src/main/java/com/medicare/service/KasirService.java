@@ -63,8 +63,13 @@ public class KasirService {
                 throw new IllegalStateException("Gagal memproses transaksi kasir di database (rollback): " + e.getMessage(), e);
             }
         }
-        konteks.simpan();
+        konteks.simpanBerkas();
         return p;
+    }
+
+    /** Membaca nominal pembayaran dari isian teks (mis. "Rp 100.000" -> 100000). */
+    public static double bacaUang(String teks) {
+        return Uang.baca(teks);
     }
 
     public String buatStruk(Kunjungan k) {
@@ -103,11 +108,21 @@ public class KasirService {
         if (kodeTransaksi == null || kodeTransaksi.trim().isEmpty()) {
             throw new IllegalArgumentException("Kode transaksi tidak valid.");
         }
+        String kode = kodeTransaksi.trim();
+
+        // Aturan bisnis: transaksi yang sudah BATAL tidak boleh dibatalkan dua kali.
+        for (Kunjungan k : data.daftarKunjungan) {
+            Pembayaran b = k.getPembayaran();
+            if (b != null && b.getKodeTransaksi().equalsIgnoreCase(kode) && b.isBatal()) {
+                throw new IllegalStateException("Transaksi " + b.getKodeTransaksi()
+                        + " sudah berstatus BATAL sebelumnya.");
+            }
+        }
 
         // 1. Eksekusi pembatalan atomik dan pengembalian stok di database SQLite via TransaksiDAO
         if (konteks.menggunakanDatabase()) {
             try {
-                transaksiDAO.batalkanTransaksiAtomik(kodeTransaksi.trim());
+                transaksiDAO.batalkanTransaksiAtomik(kode);
             } catch (DataAksesException e) {
                 throw new IllegalStateException("Gagal membatalkan transaksi di database: " + e.getMessage(), e);
             }
@@ -115,7 +130,7 @@ public class KasirService {
 
         // 2. Sinkronkan status di objek memori
         for (Kunjungan k : data.daftarKunjungan) {
-            if (k.getPembayaran() != null && k.getPembayaran().getKodeTransaksi().equalsIgnoreCase(kodeTransaksi.trim())) {
+            if (k.getPembayaran() != null && k.getPembayaran().getKodeTransaksi().equalsIgnoreCase(kode)) {
                 k.getPembayaran().setStatus("BATAL");
                 k.setStatus(Kunjungan.Status.MENUNGGU_PEMBAYARAN);
                 // Kembalikan stok di memori
@@ -127,7 +142,7 @@ public class KasirService {
                 break;
             }
         }
-        konteks.simpan();
+        konteks.simpanBerkas();
     }
 
     public List<Kunjungan> getRiwayatTransaksi() {
@@ -297,6 +312,7 @@ public class KasirService {
         Font fTebal = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9);
 
         Document dok = new Document(PageSize.A4.rotate(), 36, 36, 36, 36);
+        // Catatan: dok.close() menulis seluruh isi PDF, jadi harus dipanggil SEBELUM stream ditutup.
         try (FileOutputStream fos = new FileOutputStream(berkas)) {
             PdfWriter.getInstance(dok, fos);
             dok.open();
@@ -335,10 +351,13 @@ public class KasirService {
                 tabel.addCell(kosong);
             }
             dok.add(tabel);
+            dok.close();
         } catch (DocumentException e) {
             throw new IOException("Gagal membuat PDF: " + e.getMessage(), e);
         } finally {
-            if (dok.isOpen()) dok.close();
+            if (dok.isOpen()) {
+                dok.close();
+            }
         }
     }
 

@@ -255,33 +255,17 @@ public class StokObatPanel extends JPanel implements Refreshable {
         if (satuan.isEmpty() && cbSatuan.getSelectedItem() != null) {
             satuan = cbSatuan.getSelectedItem().toString().trim();
         }
-        int batas;
-        int tambah;
-        double harga;
+        boolean baru = dipilih == null;
         try {
-            batas = bulat(tfBatas.getText(), "Batas minimal harus berupa angka bulat, mis. 20.");
-            tambah = tfTambahStok.getText().trim().isEmpty()
-                    ? 0 : bulat(tfTambahStok.getText(), "Tambah stok harus berupa angka bulat.");
-            harga = harga(tfHarga.getText());
-        } catch (IllegalArgumentException ex) {
-            UiUtil.warn(this, ex.getMessage());
-            return;
-        }
-
-        try {
-            if (dipilih == null) {
-                Obat baru = service.tambahObatBaru(nama, satuan, harga, tambah, batas);
-                UiUtil.info(this, baru.getNama() + " ditambahkan dengan kode " + baru.getKode() + ".");
-                segarkanDanPilih(baru);
+            Obat hasil = service.simpanObatDariForm(dipilih, nama, satuan,
+                    tfBatas.getText(), tfTambahStok.getText(), tfHarga.getText());
+            if (baru) {
+                UiUtil.info(this, hasil.getNama() + " ditambahkan dengan kode " + hasil.getKode() + ".");
             } else {
-                Obat o = dipilih;
-                service.ubahObat(o, nama, satuan, harga, batas);
-                if (tambah > 0) service.tambahStok(o, tambah);
-                String pesan = "Data " + o.getNama() + " berhasil disimpan."
-                        + (tambah > 0 ? "\nStok sekarang " + o.getStok() + " " + o.getSatuan() + "." : "");
-                UiUtil.info(this, pesan);
-                segarkanDanPilih(o);
+                UiUtil.info(this, "Data " + hasil.getNama() + " berhasil disimpan.\nStok sekarang "
+                        + hasil.getStok() + " " + hasil.getSatuan() + ".");
             }
+            segarkanDanPilih(hasil);
         } catch (IllegalArgumentException | IllegalStateException ex) {
             UiUtil.warn(this, ex.getMessage());
         }
@@ -357,28 +341,6 @@ public class StokObatPanel extends JPanel implements Refreshable {
     }
 
     // ---------- Bantuan angka ----------
-    private static int bulat(String teks, String pesan) {
-        try {
-            return Integer.parseInt(teks.trim());
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(pesan);
-        }
-    }
-
-    private static double harga(String teks) {
-        String s = teks == null ? "" : teks.replaceAll("[^0-9.,]", "");
-        if (s.isEmpty()) throw new IllegalArgumentException("Harga wajib diisi, mis. 1500.");
-        if (s.contains(",")) s = s.replace(".", "").replace(",", ".");
-        else s = s.replace(".", "");
-        try {
-            double v = Double.parseDouble(s);
-            if (v <= 0) throw new IllegalArgumentException("Harga harus lebih dari 0.");
-            return v;
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Harga harus berupa angka, mis. 1500.");
-        }
-    }
-
     private static String angka(double v) {
         return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
     }

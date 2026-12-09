@@ -14,5 +14,9 @@ final class KonteksKlinik {
 
     boolean menggunakanDatabase() { return penyimpanan.isMenggunakanDatabase(); }
 
-    void simpan() { penyimpanan.simpan(data); }
+    /**
+     * Menyimpan hanya salinan file cadangan. Pakai ini setelah perubahan sudah ditulis lewat DAO,
+     * agar SQLite tidak menerima penulisan ganda (DAO lalu snapshot).
+     */
+    void simpanBerkas() { penyimpanan.simpanBerkas(data); }
 }

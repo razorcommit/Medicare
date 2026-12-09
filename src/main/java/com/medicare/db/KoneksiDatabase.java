@@ -52,6 +52,8 @@ public final class KoneksiDatabase {
         // Aktifkan foreign keys di SQLite
         try (Statement st = conn.createStatement()) {
             st.execute("PRAGMA foreign_keys = ON;");
+            // Tunggu sebentar bila web sedang menulis, supaya tidak langsung "database is locked".
+            st.execute("PRAGMA busy_timeout = 5000;");
         }
         return conn;
     }

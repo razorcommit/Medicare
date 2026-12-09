@@ -50,7 +50,7 @@ public class MainFrame extends JFrame {
         JPanel atas = new JPanel(new BorderLayout());
         atas.setOpaque(false);
         atas.setBorder(BorderFactory.createEmptyBorder(18, 20, 0, 20));
-        atas.add(buatHeader(service, user), BorderLayout.CENTER);
+        atas.add(buatHeader(service, user, tabs), BorderLayout.CENTER);
         root.add(atas, BorderLayout.NORTH);
         root.add(tabs, BorderLayout.CENTER);
         setContentPane(root);
@@ -72,7 +72,7 @@ public class MainFrame extends JFrame {
         tabs.addTab(judul, UiUtil.gulir(isi));
     }
 
-    private JComponent buatHeader(KlinikService service, User user) {
+    private JComponent buatHeader(KlinikService service, User user, JTabbedPane tabs) {
         PanelKaca bar = new PanelKaca(new BorderLayout(14, 0));
         bar.setBorder(BorderFactory.createEmptyBorder(10, 22, 10, 22));
 
@@ -112,9 +112,22 @@ public class MainFrame extends JFrame {
             new LoginFrame(service).setVisible(true);
             dispose();
         });
+        JButton muatUlang = Tema.sekunder(new JButton("Muat Ulang"));
+        muatUlang.setToolTipText("Ambil data terbaru dari database (mis. pendaftaran dari web)");
+        muatUlang.addActionListener(e -> {
+            if (!service.muatUlang()) {
+                JOptionPane.showMessageDialog(this, "Tidak ada data yang bisa dimuat.",
+                        "Muat Ulang", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            Refreshable r = UiUtil.cariRefreshable(tabs.getSelectedComponent());
+            if (r != null) r.refresh();
+        });
+
         JPanel kanan = new JPanel(new FlowLayout(FlowLayout.RIGHT, 16, 0));
         kanan.setOpaque(false);
         kanan.add(akun);
+        kanan.add(muatUlang);
         kanan.add(logout);
         bar.add(kanan, BorderLayout.EAST);
         return bar;

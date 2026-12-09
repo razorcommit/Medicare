@@ -38,8 +38,6 @@ public class KlinikService {
             penyimpanan.simpanDataAwal(data);
         }
         konteks = new KonteksKlinik(data, penyimpanan);
-        if (!dataBaru && DataAwalKlinik.lengkapiNikAkunDemo(data)) konteks.simpan();
-
         auth = new AuthService(konteks);
         dokter = new DokterService(konteks);
         pendaftaran = new PendaftaranService(konteks, (poli, d) -> dokter.getDokterBertugas(poli).contains(d));
@@ -47,6 +45,12 @@ public class KlinikService {
         obat = new ObatService(konteks);
         kasir = new KasirService(konteks);
         finance = new FinanceService(konteks);
+
+        // Data lama: lengkapi NIK akun demo. Disimpan lewat DAO agar tidak menulis snapshot penuh.
+        if (!dataBaru && DataAwalKlinik.lengkapiNikAkunDemo(data)) {
+            auth.simpanSemuaAkunKeDatabase();
+            konteks.simpanBerkas();
+        }
     }
 
     // ---------- Status penyimpanan ----------
@@ -60,6 +64,37 @@ public class KlinikService {
     public String getPeringatanMuat() { return penyimpanan.getPeringatanMuat(); }
 
     public String getLokasiData() { return penyimpanan.getLokasiFile(); }
+
+    /**
+     * Memuat ulang seluruh data dari SQLite ke memori.
+     * Dipakai setelah ada pendaftaran dari web, supaya data baru langsung terlihat tanpa restart.
+     * @return false bila tidak ada data yang bisa dimuat.
+     */
+    public boolean muatUlang() {
+        DataKlinik baru = penyimpanan.muat();
+        if (baru == null) return false;
+
+        DataKlinik lama = konteks.data;
+        lama.getDaftarUser().clear();
+        lama.getDaftarUser().addAll(baru.getDaftarUser());
+        lama.getDaftarDokter().clear();
+        lama.getDaftarDokter().addAll(baru.getDaftarDokter());
+        lama.getDaftarObat().clear();
+        lama.getDaftarObat().addAll(baru.getDaftarObat());
+        lama.getDaftarPasien().clear();
+        lama.getDaftarPasien().addAll(baru.getDaftarPasien());
+        lama.getDaftarKunjungan().clear();
+        lama.getDaftarKunjungan().addAll(baru.getDaftarKunjungan());
+        lama.getDaftarPenggantian().clear();
+        lama.getDaftarPenggantian().addAll(baru.getDaftarPenggantian());
+        lama.getDaftarPengeluaran().clear();
+        lama.getDaftarPengeluaran().addAll(baru.getDaftarPengeluaran());
+        lama.getCounterAntrean().clear();
+        lama.getCounterAntrean().putAll(baru.getCounterAntrean());
+        lama.setCounterRM(baru.getCounterRM());
+        lama.setCounterTransaksi(baru.getCounterTransaksi());
+        return true;
+    }
 
     // ---------- Login ----------
     public User login(String username, String password) { return auth.login(username, password); }
@@ -78,6 +113,8 @@ public class KlinikService {
     public List<Dokter> getDokterBertugas(Poli poli) { return dokter.getDokterBertugas(poli); }
     public String getStatusHariIni(Dokter d) { return dokter.getStatusHariIni(d); }
     public User getAkunDokter(Dokter d) { return dokter.getAkunDokter(d); }
+    /** Username login otomatis dari nama dokter (unik, maksimal 24 karakter). */
+    public String usernameOtomatis(String nama) { return dokter.usernameOtomatis(nama); }
 
     public Dokter tambahDokterBaru(String nama, String nik, String noHp, Poli poli, String jadwal,
                                    String username, String password) {
@@ -111,6 +148,13 @@ public class KlinikService {
     public void panggilPasien(Kunjungan k, Dokter d) { pemeriksaan.panggilPasien(k, d); }
     public void simpanPemeriksaan(Kunjungan k, Pemeriksaan p, Dokter d) { pemeriksaan.simpanPemeriksaan(k, p, d); }
 
+    /** Simpan pemeriksaan dari input mentah form; validasi dilakukan di Service. */
+    public void simpanPemeriksaan(Kunjungan k, String tinggi, String berat, String tensi,
+                                  String alergi, String riwayat, String catatan, String diagnosis,
+                                  Resep resep, Dokter d) {
+        pemeriksaan.simpanPemeriksaan(k, tinggi, berat, tensi, alergi, riwayat, catatan, diagnosis, resep, d);
+    }
+
     // ---------- Obat dan apotek ----------
     public List<Obat> getDaftarObat() { return obat.getDaftarObat(); }
     public List<Obat> getObatMenipis() { return obat.getObatMenipis(); }
@@ -126,6 +170,12 @@ public class KlinikService {
 
     public Obat ubahObat(Obat o, String nama, String satuan, double harga, int batasMinimal) {
         return obat.ubahObat(o, nama, satuan, harga, batasMinimal);
+    }
+
+    /** Simpan isian form obat (teks mentah); pembacaan angka & validasi ada di Service. */
+    public Obat simpanObatDariForm(Obat dipilih, String nama, String satuan,
+                                   String batasTeks, String tambahTeks, String hargaTeks) {
+        return obat.simpanDariForm(dipilih, nama, satuan, batasTeks, tambahTeks, hargaTeks);
     }
 
     public void hapusObat(Obat o) { obat.hapusObat(o); }
@@ -156,6 +206,13 @@ public class KlinikService {
                                          String keterangan, double jumlah) {
         return finance.tambahPengeluaran(tanggal, kategori, keterangan, jumlah);
     }
+    /** Simpan pengeluaran dari isian teks form; pembacaan nominal ada di Service. */
+    public Pengeluaran tambahPengeluaran(LocalDate tanggal, KategoriPengeluaran kategori,
+                                         String keterangan, String jumlahTeks) {
+        return finance.tambahPengeluaran(tanggal, kategori, keterangan, jumlahTeks);
+    }
+    /** Membaca nominal rupiah dari isian teks bebas. */
+    public static double bacaUang(String teks) { return KasirService.bacaUang(teks); }
     public double getTotalPengeluaran(LocalDate dari, LocalDate sampai) {
         return finance.getTotalPengeluaran(dari, sampai);
     }
