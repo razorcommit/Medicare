@@ -76,7 +76,7 @@ Finance adalah role terpisah, bukan lagi tab di bawah Admin. Pemetaan tab ada di
 ## Kasir dan riwayat
 - **Pembayaran**: kartu antrean di kiri, rincian tagihan dan form pembayaran di kanan. Input uang menerima
   angka dengan/tanpa pemisah; kembalian dihitung langsung.
-- **Riwayat Transaksi**: pencarian nama/No. RM, filter tanggal, ringkasan transaksi hari ini, tabel transaksi,
+- **Riwayat Transaksi**: pencarian nama/No. RM, filter rentang tanggal (Filter/Semua), ekspor CSV dan PDF (OpenPDF 1.3.30), ringkasan transaksi hari ini, tabel transaksi,
   dan tautan **Cetak ulang**.
 - **Void** tetap tersedia lewat klik kanan pada baris tabel -> **Batalkan transaksi (Void)**. Stok obat pada
   resep transaksi yang dibatalkan otomatis dikembalikan.
@@ -141,8 +141,12 @@ Finance adalah role terpisah, bukan lagi tab di bawah Admin. Pemetaan tab ada di
   `PemeriksaanService`, `ObatService`, `KasirService`, dan `FinanceService`; `DataKlinik`, `DataAwalKlinik`,
   `KonteksKlinik`.
 - `db`: `KoneksiDatabase` (koneksi + migrasi skema SQLite), `PenyimpananData` (pilihan database/file),
-  `PenyimpananDatabase` (simpan/muat seluruh data), DAO per tabel: `ObatDAO`, `RiwayatStokDAO`,
-  `TransaksiDAO`, `KunjunganDAO`, `PasienDAO`, `DokterDAO`, `CounterDb`.
+  `PenyimpananDatabase` (muat data & penyimpanan awal/migrasi), DAO per tabel: `ObatDAO`, `RiwayatStokDAO`,
+  `TransaksiDAO`, `KunjunganDAO`, `PasienDAO`, `DokterDAO`, `UserDAO`, `PemeriksaanDAO`, `PengeluaranDAO`,
+  `PenggantianDokterDAO`, `CounterDb`.
+  Setiap perubahan saat aplikasi berjalan ditulis lewat DAO khusus tabelnya; setelah itu hanya file cadangan
+  yang diperbarui (`simpanBerkas`), sehingga SQLite tidak ditulis dua kali. Penyimpanan snapshot penuh hanya
+  dipakai saat membuat data awal dan migrasi file lama.
 - `ui`: LoginFrame, MainFrame, AdminPanel, DokterPanel, ApotekPanel, StokObatPanel, KasirPanel, RiwayatPanel,
   JadwalDokterPanel, KelolaDokterPanel, LaporanLabaRugiPanel, FinanceRiwayatPanel, PengeluaranPanel.
 - Helper UI: `Tema`, `UiUtil`, `PanelKaca`, `LatarKaca`, `KolomTanggal`, `KolomPassword`, `EksporPdf`, `Logo`.

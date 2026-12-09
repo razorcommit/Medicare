@@ -1,5 +1,7 @@
 package com.medicare.service;
 
+import com.medicare.db.DataAksesException;
+import com.medicare.db.UserDAO;
 import com.medicare.model.Role;
 import com.medicare.model.User;
 
@@ -19,6 +21,7 @@ public class AuthService {
 
     private final KonteksKlinik konteks;
     private final DataKlinik data;
+    private final UserDAO userDAO = new UserDAO();
     private final Map<String, PercobaanReset> percobaanReset = new HashMap<>();
 
     AuthService(KonteksKlinik konteks) {
@@ -59,12 +62,29 @@ public class AuthService {
         }
         validasiPassword(passwordBaru);
         u.setPassword(passwordBaru);
+        if (konteks.menggunakanDatabase()) {
+            try {
+                userDAO.simpan(u);
+            } catch (DataAksesException e) {
+                throw new IllegalStateException("Password baru gagal disimpan ke database. Silakan coba lagi.", e);
+            }
+        }
         percobaanReset.remove(username.toLowerCase());
-        konteks.simpan();
+        konteks.simpanBerkas();
     }
 
     static void validasiPassword(String password) {
         if (password == null || password.length() < MIN_PASSWORD)
             throw new IllegalArgumentException("Password minimal " + MIN_PASSWORD + " karakter.");
+    }
+
+    /** Menyimpan seluruh akun ke database; dipakai saat migrasi data lama melengkapi NIK akun demo. */
+    void simpanSemuaAkunKeDatabase() {
+        if (!konteks.menggunakanDatabase()) return;
+        try {
+            for (User u : data.daftarUser) userDAO.simpan(u);
+        } catch (DataAksesException e) {
+            throw new IllegalStateException("Akun demo gagal diperbarui di database.", e);
+        }
     }
 }

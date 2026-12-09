@@ -1,5 +1,7 @@
 package com.medicare.service;
 
+import com.medicare.db.DataAksesException;
+import com.medicare.db.PengeluaranDAO;
 import com.medicare.model.KategoriPengeluaran;
 import com.medicare.model.Kunjungan;
 import com.medicare.model.Pembayaran;
@@ -18,10 +20,26 @@ import java.util.Map;
 public class FinanceService {
     private final KonteksKlinik konteks;
     private final DataKlinik data;
+    private final PengeluaranDAO pengeluaranDAO = new PengeluaranDAO();
 
     FinanceService(KonteksKlinik konteks) {
         this.konteks = konteks;
         this.data = konteks.data;
+    }
+
+    /** Laba bersih hanya berlaku untuk periode non-mingguan dan bila pengeluaran sudah tercatat. */
+    public static boolean labaTersedia(boolean periodeMingguan, double pengeluaran) {
+        return !periodeMingguan && pengeluaran > 0;
+    }
+
+    /** Laba bersih = pemasukan - pengeluaran; Rp 0 bila aturan di atas tidak terpenuhi. */
+    public static double labaBersih(double pemasukan, double pengeluaran, boolean periodeMingguan) {
+        return labaTersedia(periodeMingguan, pengeluaran) ? pemasukan - pengeluaran : 0;
+    }
+
+    /** Persentase perubahan terhadap nilai pembanding; 0 bila pembanding 0. */
+    public static double persenPerubahan(double sekarang, double lalu) {
+        return lalu == 0 ? 0 : (sekarang - lalu) / Math.abs(lalu) * 100;
     }
 
     /** Semua pengeluaran, terbaru lebih dulu. */
@@ -46,9 +64,22 @@ public class FinanceService {
         if (kategori == null) throw new IllegalArgumentException("Kategori pengeluaran wajib dipilih.");
         if (jumlah <= 0) throw new IllegalArgumentException("Jumlah pengeluaran harus lebih dari 0.");
         Pengeluaran p = new Pengeluaran(tanggal, kategori, keterangan == null ? "" : keterangan.trim(), jumlah);
+        if (konteks.menggunakanDatabase()) {
+            try {
+                pengeluaranDAO.tambah(p);
+            } catch (DataAksesException e) {
+                throw new IllegalStateException("Pengeluaran gagal disimpan ke database. Silakan coba lagi.", e);
+            }
+        }
         data.daftarPengeluaran.add(p);
-        konteks.simpan();
+        konteks.simpanBerkas();
         return p;
+    }
+
+    /** Menambah pengeluaran dari isian teks form; pembacaan nominal dan validasi dilakukan di sini. */
+    public Pengeluaran tambahPengeluaran(LocalDate tanggal, KategoriPengeluaran kategori,
+                                         String keterangan, String jumlahTeks) {
+        return tambahPengeluaran(tanggal, kategori, keterangan, Uang.baca(jumlahTeks));
     }
 
     public double getTotalPengeluaran(LocalDate dari, LocalDate sampai) {

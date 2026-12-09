@@ -57,4 +57,18 @@ public class KunjunganDAO {
             ps.executeUpdate();
         }
     }
+
+    /** Menyimpan perubahan status panggilan (mis. saat panggilan tidak lagi valid karena dokter berganti). */
+    public void simpanPanggilan(Kunjungan k) {
+        try (Connection conn = KoneksiDatabase.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "UPDATE kunjungan SET dokter_pemeriksa_nik = ?, dipanggil = ? WHERE nomor_antrean = ?")) {
+            ps.setString(1, k.getDokterPemeriksa() != null ? k.getDokterPemeriksa().getNik() : null);
+            ps.setInt(2, k.isDipanggil() ? 1 : 0);
+            ps.setString(3, k.getNomorAntrean());
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal memperbarui panggilan pasien.", e);
+        }
+    }
 }

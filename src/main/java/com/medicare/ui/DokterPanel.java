@@ -364,31 +364,16 @@ public class DokterPanel extends JPanel implements Refreshable {
 
     private void simpan() {
         if (aktif == null) { UiUtil.warn(this, "Pilih pasien dari antrean terlebih dahulu."); return; }
-        String diagnosis = tfDiagnosis.getText().trim();
-        if (diagnosis.isEmpty()) { UiUtil.warn(this, "Diagnosis wajib diisi."); return; }
-        double tinggi, berat;
-        try {
-            tinggi = Double.parseDouble(tfTinggi.getText().trim().replace(',', '.'));
-            berat = Double.parseDouble(tfBerat.getText().trim().replace(',', '.'));
-        } catch (NumberFormatException ex) {
-            UiUtil.warn(this, "Tinggi dan berat badan harus berupa angka.");
-            return;
-        }
-        if (tinggi <= 0 || berat <= 0) { UiUtil.warn(this, "Tinggi dan berat badan harus lebih dari 0."); return; }
-        String tensi = tfTensi.getText().trim();
-        if (!tensi.matches("\\d{2,3}/\\d{2,3}")) { UiUtil.warn(this, "Tekanan darah format 120/80."); return; }
-        String riwayat = tfRiwayat.getText().trim();
-        String catatan = taCatatan.getText().trim();
-        // Riwayat penyakit dan catatan disimpan di satu kolom riwayat pada Pemeriksaan.
-        if (!riwayat.isEmpty() && !catatan.isEmpty()) catatan = riwayat + " | Catatan: " + catatan;
-        else if (!riwayat.isEmpty()) catatan = riwayat;
         Resep resep = new Resep();
         itemResep.forEach(resep::tambah);
         try {
             service.simpanPemeriksaan(aktif,
-                    new Pemeriksaan(tinggi, berat, tensi,
-                            tfAlergi.getText().trim().isEmpty() ? "-" : tfAlergi.getText().trim(),
-                            catatan.isEmpty() ? "-" : catatan, diagnosis, resep), dokter);
+                    tfTinggi.getText().trim(), tfBerat.getText().trim(), tfTensi.getText().trim(),
+                    tfAlergi.getText().trim(), tfRiwayat.getText().trim(), taCatatan.getText().trim(),
+                    tfDiagnosis.getText().trim(), resep, dokter);
+        } catch (IllegalArgumentException ex) {
+            UiUtil.warn(this, ex.getMessage());
+            return;
         } catch (IllegalStateException ex) {
             UiUtil.warn(this, ex.getMessage());
             aktif = null;

@@ -87,8 +87,25 @@ public class ObatService {
             baru = new Obat(String.format("OB%03d", maks + 1), nama, satuan, harga, stokAwal, batasMinimal);
         }
         data.daftarObat.add(baru);
-        konteks.simpan();
+        konteks.simpanBerkas();
         return baru;
+    }
+
+    /**
+     * Menyimpan isian form obat (teks mentah) untuk obat baru maupun yang sudah ada.
+     * Pembacaan angka dan seluruh validasi ditangani di Service, bukan di tampilan.
+     */
+    public Obat simpanDariForm(Obat dipilih, String nama, String satuan, String batasTeks,
+                               String tambahTeks, String hargaTeks) {
+        int batas = bacaBulat(batasTeks, "Batas minimal harus berupa angka bulat, mis. 20.");
+        int tambah = tambahTeks == null || tambahTeks.trim().isEmpty()
+                ? 0
+                : bacaBulat(tambahTeks, "Tambah stok harus berupa angka bulat.");
+        double harga = bacaHarga(hargaTeks);
+        if (dipilih == null) return tambahObatBaru(nama, satuan, harga, tambah, batas);
+        ubahObat(dipilih, nama, satuan, harga, batas);
+        if (tambah > 0) tambahStok(dipilih, tambah);
+        return dipilih;
     }
 
     /** Mengubah nama, satuan, harga, dan batas minimal obat; jumlah stok tidak berubah. */
@@ -117,7 +134,7 @@ public class ObatService {
         obat.setSatuan(satuan);
         obat.setHarga(harga);
         obat.setBatasMinimal(batasMinimal);
-        konteks.simpan();
+        konteks.simpanBerkas();
         return obat;
     }
 
@@ -132,6 +149,29 @@ public class ObatService {
 
     private static void cekBatas(int batasMinimal) {
         if (batasMinimal < 1) throw new IllegalArgumentException("Batas minimal harus 1 atau lebih.");
+    }
+
+    private static int bacaBulat(String teks, String pesan) {
+        try {
+            return Integer.parseInt(teks == null ? "" : teks.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(pesan);
+        }
+    }
+
+    /** Membaca harga dari isian seperti "15.000" atau "1500,50"; nilai harus lebih dari 0. */
+    private static double bacaHarga(String teks) {
+        String s = teks == null ? "" : teks.replaceAll("[^0-9.,]", "");
+        if (s.isEmpty()) throw new IllegalArgumentException("Harga wajib diisi, mis. 1500.");
+        if (s.contains(",")) s = s.replace(".", "").replace(",", ".");
+        else s = s.replace(".", "");
+        try {
+            double v = Double.parseDouble(s);
+            if (v <= 0) throw new IllegalArgumentException("Harga harus lebih dari 0.");
+            return v;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Harga harus berupa angka, mis. 1500.");
+        }
     }
 
     /**
@@ -156,7 +196,7 @@ public class ObatService {
             }
         }
         data.daftarObat.remove(obat);
-        konteks.simpan();
+        konteks.simpanBerkas();
     }
 
     public void tambahStok(Obat obat, int jumlah) {
@@ -169,7 +209,7 @@ public class ObatService {
             }
         }
         obat.tambahStok(jumlah);
-        konteks.simpan();
+        konteks.simpanBerkas();
     }
 
     // ---------- Apoteker ----------
@@ -198,6 +238,6 @@ public class ObatService {
         for (ItemResep i : resep.getItems()) i.getObat().kurangiStok(i.getJumlah());
         k.setDiserahkanOleh(namaApoteker);
         k.setStatus(Kunjungan.Status.MENUNGGU_PEMBAYARAN);
-        konteks.simpan();
+        konteks.simpanBerkas();
     }
 }

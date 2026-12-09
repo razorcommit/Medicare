@@ -67,7 +67,7 @@ public class PenyimpananData {
         return data;
     }
 
-    /** Menyimpan data awal (pertama kali dijalankan): ke SQLite bila tersedia, lalu ke file. */
+    /** Menyimpan data awal (pertama kali dijalankan): ke SQLite bila tersedia, lalu ke file cadangan. */
     public void simpanDataAwal(DataKlinik data) {
         if (KoneksiDatabase.isTersedia()) {
             try {
@@ -75,18 +75,14 @@ public class PenyimpananData {
                 menggunakanDatabase = true;
             } catch (SQLException ignored) {}
         }
-        simpan(data);
+        simpanBerkas(data);
     }
 
-    /** Menyimpan seluruh data. Kegagalan dilaporkan lewat penanganan error, bukan dilempar. */
-    public void simpan(DataKlinik data) {
-        if (menggunakanDatabase) {
-            try {
-                db.simpan(data);
-            } catch (SQLException e) {
-                penangananError.accept("Data gagal disimpan ke SQLite:\n" + e.getMessage());
-            }
-        }
+    /**
+     * Menyimpan salinan file cadangan saja. Dipakai setelah perubahan sudah ditulis lewat DAO,
+     * supaya SQLite tidak ditulis dua kali (DAO + snapshot) tetapi cadangan file tetap mutakhir.
+     */
+    public void simpanBerkas(DataKlinik data) {
         try {
             file.simpan(data);
         } catch (IOException e) {
