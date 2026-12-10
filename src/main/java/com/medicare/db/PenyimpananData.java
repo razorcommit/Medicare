@@ -9,8 +9,8 @@ import java.util.function.Consumer;
 
 /**
  * Pintu tunggal penyimpanan data aplikasi untuk lapisan Service.
- * Mengurus pilihan SQLite atau file cadangan, migrasi data lama, dan penanganan file rusak,
- * sehingga Service tidak perlu mengimpor java.sql, java.io, maupun java.nio.
+ * SQLite adalah sumber data utama. File serialisasi hanya dibaca satu kali untuk migrasi
+ * data lama; semua penulisan setelah itu hanya menuju SQLite.
  */
 public class PenyimpananData {
     private final Penyimpanan file;
@@ -23,85 +23,54 @@ public class PenyimpananData {
 
     public PenyimpananData(Path lokasiFile) { this.file = new Penyimpanan(lokasiFile); }
 
-    /** Memuat data dari SQLite (atau file cadangan). Mengembalikan null bila belum ada data sama sekali. */
+    /** Memuat dari SQLite; mengimpor file lama hanya bila database belum berisi data. */
     public DataKlinik muat() {
-        DataKlinik data = null;
-
-        // 1. Coba SQLite
-        if (KoneksiDatabase.isTersedia()) {
-            try {
-                if (db.adaData()) {
-                    data = db.muat();
-                    menggunakanDatabase = true;
-                } else if (file.ada()) {
-                    // Migrasi otomatis dari file lokal yang sudah ada ke SQLite
-                    try {
-                        data = file.muat();
-                        db.simpan(data);
-                        menggunakanDatabase = true;
-                    } catch (Exception ex) {
-                        data = null;
-                    }
-                }
-            } catch (SQLException e) {
-                System.err.println("Gagal memuat data dari SQLite, beralih ke penyimpanan file: " + e.getMessage());
-                data = null;
+        try {
+            if (db.adaData()) {
+                DataKlinik data = db.muat();
+                menggunakanDatabase = true;
+                return data;
             }
-        }
+            if (!file.ada()) return null;
 
-        // 2. Jika SQLite belum ada data, gunakan file bila ada
-        if (data == null && file.ada()) {
+            // Migrasi satu kali dari versi lama. File lama tidak lagi menjadi fallback.
             try {
-                data = file.muat();
-            } catch (IOException | ClassNotFoundException | RuntimeException e) {
-                data = null;
-                try {
-                    Path bak = file.amankanFileRusak();
-                    peringatanMuat = "File data tidak dapat dibaca (" + e.getMessage() + ").\n"
-                            + "File lama dipindahkan ke:\n" + bak + "\nAplikasi dimulai dengan data awal.";
-                } catch (IOException ex) {
-                    peringatanMuat = "File data tidak dapat dibaca dan tidak bisa diamankan: " + ex.getMessage();
-                }
+                DataKlinik dataLama = file.muat();
+                db.simpan(dataLama);
+                menggunakanDatabase = true;
+                peringatanMuat = "Data lama berhasil diimpor ke SQLite. File sumber tetap disimpan sebagai arsip.";
+                return dataLama;
+            } catch (IOException | ClassNotFoundException | RuntimeException ex) {
+                peringatanMuat = "Database SQLite kosong dan file migrasi lama tidak dapat dibaca: " + ex.getMessage();
+                return null;
             }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Tidak dapat membaca database SQLite: " + e.getMessage(), e);
         }
-        return data;
     }
 
-    /** Menyimpan data awal (pertama kali dijalankan): ke SQLite bila tersedia, lalu ke file. */
+    /** Menyimpan data awal hanya ke SQLite. */
     public void simpanDataAwal(DataKlinik data) {
-        if (KoneksiDatabase.isTersedia()) {
-            try {
-                db.simpan(data);
-                menggunakanDatabase = true;
-            } catch (SQLException ignored) {}
-        }
         simpan(data);
     }
 
-    /** Menyimpan seluruh data. Kegagalan dilaporkan lewat penanganan error, bukan dilempar. */
+    /** Menyimpan seluruh data hanya ke SQLite; tidak ada fallback file diam-diam. */
     public void simpan(DataKlinik data) {
-        if (menggunakanDatabase) {
-            try {
-                db.simpan(data);
-            } catch (SQLException e) {
-                penangananError.accept("Data gagal disimpan ke SQLite:\n" + e.getMessage());
-            }
-        }
         try {
-            file.simpan(data);
-        } catch (IOException e) {
-            if (!menggunakanDatabase) {
-                penangananError.accept("Data gagal disimpan ke " + file.getFile() + ":\n" + e.getMessage());
-            }
+            db.simpan(data);
+            menggunakanDatabase = true;
+        } catch (SQLException e) {
+            penangananError.accept("Data gagal disimpan ke SQLite:\n" + e.getMessage());
+            throw new IllegalStateException("Data tidak tersimpan di SQLite.", e);
         }
     }
 
     public boolean isMenggunakanDatabase() { return menggunakanDatabase; }
 
-    /** Pesan jika file data lama rusak saat dimuat; null jika normal. */
+    /** Pesan hasil migrasi legacy; null jika tidak ada pesan. */
     public String getPeringatanMuat() { return peringatanMuat; }
 
-    public String getLokasiFile() { return file.getFile().toString(); }
+    public String getLokasiFile() { return KoneksiDatabase.getLokasiDatabase(); }
 
     public void setPenangananError(Consumer<String> handler) { this.penangananError = handler; }
 }

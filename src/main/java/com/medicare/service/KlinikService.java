@@ -26,7 +26,7 @@ public class KlinikService {
     private final KasirService kasir;
     private final FinanceService finance;
 
-    /** Lokasi file cadangan dapat diganti dengan -Dmedicore.data=/lokasi/file.dat */
+    /** Database utama dapat dipilih dengan -Dmedicore.db=/lokasi/medicare.db */
     public KlinikService() {
         penyimpanan = new PenyimpananData();
         DataKlinik data = penyimpanan.muat();
@@ -145,6 +145,7 @@ public class KlinikService {
     public void eksporLaporanCsv(java.time.LocalDate mulai, java.time.LocalDate akhir, java.io.File berkas) throws java.io.IOException { kasir.eksporLaporanCsv(mulai, akhir, berkas); }
     public void eksporLaporanPdf(java.time.LocalDate mulai, java.time.LocalDate akhir, java.io.File berkas) throws java.io.IOException { kasir.eksporLaporanPdf(mulai, akhir, berkas); }
     public StatistikTransaksi getStatistikTransaksi() { return kasir.getStatistikTransaksi(); }
+    public StatistikKlinik getStatistikKlinik() { return kasir.getStatistikKlinik(); }
     public LabaRugiData getLaporanLabaRugi() { return kasir.getLaporanLabaRugi(); }
 
     // ---------- Finance / pengeluaran ----------

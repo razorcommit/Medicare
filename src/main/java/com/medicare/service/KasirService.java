@@ -179,6 +179,22 @@ public class KasirService {
         return new StatistikTransaksi(totalTrx, totalOmzet);
     }
 
+    public StatistikKlinik getStatistikKlinik() {
+        if (konteks.menggunakanDatabase()) return transaksiDAO.getStatistikKlinik();
+        int bpjs = 0;
+        int reguler = 0;
+        double pendapatanReguler = 0;
+        for (Kunjungan k : data.daftarKunjungan) {
+            if (k.getPasien() instanceof PasienBPJS) bpjs++;
+            else {
+                reguler++;
+                if (k.getPembayaran() != null && !k.getPembayaran().isBatal())
+                    pendapatanReguler += k.getPembayaran().getTagihan();
+            }
+        }
+        return new StatistikKlinik(bpjs, reguler, pendapatanReguler);
+    }
+
     /** Laporan laba rugi klinik (untuk admin). */
     public LabaRugiData getLaporanLabaRugi() {
         if (konteks.menggunakanDatabase()) {
