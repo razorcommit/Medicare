@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Live Antrean — MediCare</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: topbar('antrean')}"></header>
+
+<main class="wrap">
+    <div class="page-head page-head-row">
+        <div>
+            <h1>Live Antrean</h1>
+            <p>Daftar antrean otomatis, diperbarui langsung dari sistem klinik.</p>
+        </div>
+        <span class="live"><span class="dot"></span> Langsung</span>
+    </div>
+
+    <div class="queue-grid">
+        <article class="queue-card" th:each="a : ${ringkasan}">
+            <p class="poli" th:text="${a.poliLabel}">Poli Umum</p>
+            <div class="num"
+                 th:id="|num-${a.poli}|"
+                 th:classappend="${a.nomor == null} ? 'none' : ''"
+                 th:text="${a.nomor != null ? a.nomor : '—'}">U-012</div>
+            <div class="sub"
+                 th:id="|wait-${a.poli}|"
+                 th:text="|${a.menunggu} antrean menunggu|">5 antrean menunggu</div>
+        </article>
+    </div>
+
+    <div class="panel mt-18">
+        <div class="panel-body">
+            <h3 class="mb-0">Cek antrean saya</h3>
+            <p class="hint">Masukkan nomor antrean atau NIK untuk melihat posisi Anda.</p>
+
+            <form method="post" th:action="@{/antrean}" class="searchbar">
+                <input type="search" name="kata" th:value="${kata}" required
+                       placeholder="Nomor antrean atau NIK (contoh: U-012)">
+                <button class="btn btn-blue" type="submit">Cari</button>
+            </form>
+
+            <div class="result-box" th:if="${antreanSaya != null}">
+                <div th:if="${antreanSaya.ditemukan}">
+                    <div class="label">Antrean Anda</div>
+                    <div class="big" th:text="${antreanSaya.nomor}">U-017</div>
+                    <p th:text="|${antreanSaya.poliLabel} • ${antreanSaya.keterangan}|">
+                        Poli Umum • 5 nomor lagi sebelum giliran Anda.
+                    </p>
+                </div>
+                <div th:unless="${antreanSaya.ditemukan}">
+                    <div class="label">Tidak ditemukan</div>
+                    <p>
+                        Tidak ada antrean dengan nomor/NIK
+                        <b th:text="${kata}">U-999</b> pada hari ini.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="note mt-18">
+        Angka besar adalah nomor yang sedang dilayani atau antrean berikutnya pada tiap poli.
+        Halaman ini memperbarui angka secara otomatis setiap 10 detik.
+    </div>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+
+<script>
+    (function () {
+        async function perbarui() {
+            try {
+                const res = await fetch('api/antrean', { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) return;
+                const data = await res.json();
+                data.forEach(function (a) {
+                    const num = document.getElementById('num-' + a.poli);
+                    const wait = document.getElementById('wait-' + a.poli);
+                    if (num) {
+                        num.textContent = a.nomor || '—';
+                        num.classList.toggle('none', !a.nomor);
+                    }
+                    if (wait) {
+                        wait.textContent = a.menunggu + ' antrean menunggu';
+                    }
+                });
+            } catch (e) {
+                // diamkan: koneksi sesaat terputus, coba lagi pada interval berikutnya
+            }
+        }
+        setInterval(perbarui, 10000);
+    })();
+</script>
+</body>
+</html>

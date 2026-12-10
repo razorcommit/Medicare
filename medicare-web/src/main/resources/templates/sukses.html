@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pendaftaran Berhasil — MediCare</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: topbar('daftar')}"></header>
+
+<main class="wrap">
+    <div class="ticket">
+        <div class="ticket-head">
+            <div class="label">Nomor Antrean</div>
+            <div class="queue" th:text="${p.nomorAntrean}">U-001</div>
+            <div class="sub" th:text="|${p.poliLabel} • ${p.dokterNama}|">Poli • Dokter</div>
+        </div>
+
+        <div class="ticket-body">
+            <dl class="detail-grid">
+                <div><dt>Nama</dt><dd th:text="${p.nama}">Nama</dd></div>
+                <div><dt>No. Rekam Medis</dt><dd th:text="${p.noRekamMedis}">RM-0001</dd></div>
+                <div><dt>Jenis Pasien</dt><dd th:text="${p.jenisPasien}">Reguler</dd></div>
+                <div><dt>Waktu Daftar</dt><dd th:text="${p.waktuLabel}">Waktu</dd></div>
+                <div><dt>NIK</dt><dd th:text="${p.nik}">NIK</dd></div>
+                <div><dt>Status</dt>
+                    <dd><span class="badge"
+                              th:classappend="${p.selesai} ? 'badge-ok' : 'badge-wait'"
+                              th:text="${p.statusLabel}">Menunggu</span></dd>
+                </div>
+            </dl>
+
+            <div class="ticket-code">
+                <span>Kode Tiket</span>
+                <strong th:text="${p.kodeTiket}">ONL-000000-0000</strong>
+            </div>
+
+            <div class="ticket-actions">
+                <button class="btn btn-blue" type="button" onclick="window.print()">Cetak / Simpan PDF</button>
+                <a class="btn btn-outline" th:href="@{/antrean}">Lihat Antrean</a>
+                <a class="btn btn-outline" th:href="@{/daftar}">Daftar Lagi</a>
+            </div>
+
+            <div class="note mt-18">
+                Simpan halaman ini. Tunjukkan nomor antrean atau kode tiket saat datang ke klinik.
+                Data sudah masuk ke sistem dan akan terlihat oleh petugas.
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

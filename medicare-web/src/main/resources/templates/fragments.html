@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>MediCare</title>
+</head>
+<body>
+
+<!-- Topbar dipakai di semua halaman. Parameter: nama menu yang aktif. -->
+<header class="topbar" th:fragment="topbar(active)">
+    <div class="topbar-inner">
+        <a class="brand" th:href="@{/}">
+            <span class="logo">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M12 4v16M4 12h16" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+                </svg>
+            </span>
+            MediCare
+        </a>
+        <nav class="nav">
+            <a th:href="@{/}" th:classappend="${active == 'beranda'} ? 'active' : ''">Beranda</a>
+            <a th:href="@{/daftar}" th:classappend="${active == 'daftar'} ? 'active' : ''">Daftar Online</a>
+            <a th:href="@{/jadwal}" th:classappend="${active == 'jadwal'} ? 'active' : ''">Jadwal Dokter</a>
+            <a th:href="@{/antrean}" th:classappend="${active == 'antrean'} ? 'active' : ''">Live Antrean</a>
+            <a th:href="@{/cek}" th:classappend="${active == 'cek'} ? 'active' : ''">Cek Status</a>
+        </nav>
+    </div>
+</header>
+
+<footer th:fragment="footer">
+    <div>MediCare &middot; Sistem Informasi Manajemen Klinik</div>
+    <div class="mt-12"><a th:href="@{/admin}">Masuk Admin</a></div>
+</footer>
+
+</body>
+</html>

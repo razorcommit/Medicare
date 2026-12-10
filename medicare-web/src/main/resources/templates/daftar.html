@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Daftar Online — MediCare</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: topbar('daftar')}"></header>
+
+<main class="wrap">
+    <div class="page-head">
+        <h1>Daftar Online</h1>
+        <p>Isi form pendaftaran di bawah untuk mendaftar ke Klinik MediCare.</p>
+    </div>
+
+    <div class="form-layout">
+        <!-- Pasien lama -->
+        <aside class="panel">
+            <div class="panel-band">Pasien Lama</div>
+            <div class="panel-body">
+                <h3>Sudah pernah berobat?</h3>
+                <p class="hint">Masukkan salah satu data, lalu klik cari. Data akan terisi otomatis.</p>
+
+                <div class="field">
+                    <label for="cariNik">NIK</label>
+                    <input id="cariNik" type="text" inputmode="numeric" maxlength="16" placeholder="16 digit NIK">
+                </div>
+                <div class="field">
+                    <label for="cariRm">No. Rekam Medis</label>
+                    <input id="cariRm" type="text" placeholder="RM-0001">
+                </div>
+                <div class="field">
+                    <label for="cariHp">No. HP</label>
+                    <input id="cariHp" type="text" inputmode="numeric" maxlength="15" placeholder="08xxxxxxxxxx">
+                </div>
+
+                <button class="btn btn-blue btn-block" type="button" id="btnCari">Cari Data Saya</button>
+                <div class="note mt-12" id="cariNote">Data akan terisi otomatis di form pendaftaran.</div>
+            </div>
+        </aside>
+
+        <!-- Pasien baru -->
+        <form class="panel" th:action="@{/daftar}" th:object="${form}" method="post" id="formDaftar">
+            <div class="panel-band">Pasien Baru</div>
+            <div class="panel-body">
+                <div class="alert" th:if="${error}" th:text="${error}"></div>
+
+                <h4 class="form-section-title">Isi data diri</h4>
+
+                <div class="grid-2">
+                    <div class="field">
+                        <label for="nama">Nama Lengkap</label>
+                        <input id="nama" type="text" th:field="*{nama}" maxlength="100" required>
+                    </div>
+                    <div class="field">
+                        <label for="jenisPasien">Jenis Pasien</label>
+                        <select id="jenisPasien" th:field="*{jenisPasien}">
+                            <option value="Reguler">Reguler</option>
+                            <option value="BPJS">BPJS</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="noHp">No. HP</label>
+                        <input id="noHp" type="text" th:field="*{noHp}" inputmode="numeric" maxlength="15" placeholder="08xxxxxxxxxx">
+                    </div>
+                    <div class="field">
+                        <label for="nik">NIK</label>
+                        <input id="nik" type="text" th:field="*{nik}" inputmode="numeric" maxlength="16" required>
+                        <span class="hint-sm">16 digit angka sesuai KTP.</span>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="alamat">Alamat</label>
+                    <input id="alamat" type="text" th:field="*{alamat}" required>
+                </div>
+
+                <div class="field">
+                    <label for="keluhan">Keluhan</label>
+                    <textarea id="keluhan" th:field="*{keluhan}" rows="2" required
+                              placeholder="Contoh: demam dan batuk sejak 2 hari"></textarea>
+                </div>
+
+                <div class="grid-2">
+                    <div class="field">
+                        <label for="poli">Poli</label>
+                        <select id="poli" th:field="*{poli}">
+                            <option th:each="p : ${poliList}"
+                                    th:value="${p.name()}"
+                                    th:text="${p.label}">Poli</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="dokter">Dokter</label>
+                        <select id="dokter" th:field="*{dokterNik}">
+                            <option th:each="d : ${dokterSemua}"
+                                    th:value="${d.nik}"
+                                    th:text="|${d.nama} - ${d.jadwal}|"
+                                    th:attr="data-poli=${d.poli.name()}">Dokter</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="field" id="bpjsField">
+                    <label for="noBpjs">No. Kartu BPJS</label>
+                    <input id="noBpjs" type="text" th:field="*{noBpjs}" inputmode="numeric" maxlength="13" placeholder="13 digit angka">
+                    <span class="hint-sm">Wajib diisi jika jenis pasien BPJS.</span>
+                </div>
+
+                <button class="btn btn-blue btn-block" type="submit">Daftar Sekarang</button>
+
+                <div class="note mt-12">
+                    Data yang dikirim langsung tersimpan ke sistem klinik.
+                    Datang dengan menunjukkan nomor antrean atau kode tiket.
+                </div>
+            </div>
+        </form>
+    </div>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+
+<script>
+    (function () {
+        const poli = document.getElementById('poli');
+        const dokter = document.getElementById('dokter');
+        const jenis = document.getElementById('jenisPasien');
+        const bpjsField = document.getElementById('bpjsField');
+        const note = document.getElementById('cariNote');
+
+        // ----- Tampilkan No. Kartu BPJS hanya untuk pasien BPJS -----
+        function toggleBpjs() {
+            if (!bpjsField || !jenis) return;
+            bpjsField.style.display = jenis.value === 'BPJS' ? '' : 'none';
+        }
+        if (jenis) jenis.addEventListener('change', toggleBpjs);
+        toggleBpjs();
+
+        // ----- Saring pilihan dokter sesuai poli -----
+        function filterDokter() {
+            if (!poli || !dokter) return;
+            const val = poli.value;
+            let pertama = null;
+            Array.from(dokter.options).forEach(function (o) {
+                const cocok = o.dataset.poli === val;
+                o.hidden = !cocok;
+                o.disabled = !cocok;
+                if (cocok && !pertama) pertama = o;
+            });
+            const aktif = dokter.options[dokter.selectedIndex];
+            if (!aktif || aktif.disabled) {
+                if (pertama) dokter.value = pertama.value;
+            }
+        }
+        if (poli) poli.addEventListener('change', filterDokter);
+        filterDokter();
+
+        // ----- Cari data pasien lama -----
+        const btnCari = document.getElementById('btnCari');
+        function isi(id, nilai) {
+            const el = document.getElementById(id);
+            if (el && nilai != null) el.value = nilai;
+        }
+
+        if (btnCari) {
+            btnCari.addEventListener('click', async function () {
+                const nik = document.getElementById('cariNik').value.trim();
+                const rm = document.getElementById('cariRm').value.trim();
+                const hp = document.getElementById('cariHp').value.trim();
+
+                if (!nik && !rm && !hp) {
+                    note.className = 'note mt-12';
+                    note.textContent = 'Isi NIK, No. Rekam Medis, atau No. HP terlebih dahulu.';
+                    return;
+                }
+
+                btnCari.disabled = true;
+                btnCari.textContent = 'Mencari...';
+                try {
+                    const params = new URLSearchParams({ nik: nik, rm: rm, hp: hp });
+                    const res = await fetch('api/pasien?' + params.toString(), {
+                        headers: { 'Accept': 'application/json' }
+                    });
+
+                    if (res.status === 404) {
+                        note.className = 'note mt-12';
+                        note.textContent = 'Data pasien tidak ditemukan. Silakan isi form Pasien Baru.';
+                        return;
+                    }
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+                    const p = await res.json();
+                    isi('nama', p.nama);
+                    isi('nik', p.nik);
+                    isi('noHp', p.noHp);
+                    isi('alamat', p.alamat);
+                    isi('noBpjs', p.noBpjs || '');
+                    if (jenis) jenis.value = p.jenisPasien === 'BPJS' ? 'BPJS' : 'Reguler';
+                    toggleBpjs();
+
+                    note.className = 'note ok mt-12';
+                    note.textContent = 'Data ditemukan: ' + p.nama + ' (' + p.noRekamMedis + '). Silakan lengkapi keluhan.';
+                } catch (e) {
+                    note.className = 'note mt-12';
+                    note.textContent = 'Gagal mencari data. Periksa koneksi lalu coba lagi.';
+                } finally {
+                    btnCari.disabled = false;
+                    btnCari.textContent = 'Cari Data Saya';
+                }
+            });
+        }
+    })();
+</script>
+</body>
+</html>
