@@ -1,19 +1,21 @@
 # MEDICORE - Sistem Informasi Manajemen Klinik (Prototype)
 
-Aplikasi desktop Java (Swing) berbasis OOP. Data disimpan di **SQLite** (`medicare.db`) sehingga tetap ada
-setelah aplikasi ditutup, dengan file cadangan sebagai lapisan kedua.
+Aplikasi desktop Java (Swing) berbasis OOP. **SQLite/JDBC (`medicare.db`) adalah sumber data utama**.
+Data serialisasi dari versi lama hanya dibaca untuk migrasi satu kali dan tidak lagi digunakan sebagai fallback.
 
 ## Penyimpanan data
-- **Database utama**: `medicare.db` di folder kerja aplikasi. Lokasi bisa diganti dengan
+- **Database**: `medicare.db` di folder kerja aplikasi. Lokasi bisa diganti dengan
   `java -Dmedicore.db=/lokasi/medicare.db -jar ...`.
-- **Cadangan file**: `~/.medicore/medicore-data.dat`. Bisa diganti dengan
-  `java -Dmedicore.data=/lokasi/file.dat -jar ...`.
 - Data disimpan otomatis setiap ada perubahan (pendaftaran, pemeriksaan, stok, pembayaran, kelola dokter, pengeluaran, dst).
-- Saat pertama dijalankan (database/file belum ada) dibuat data awal: akun demo, dokter, dan obat.
-- Untuk mengulang dari data awal: tutup aplikasi lalu hapus `medicare.db` dan file cadangan.
+- Saat pertama dijalankan (database belum berisi data) dibuat data awal: akun demo, dokter, dan obat.
+- Untuk mengulang dari data awal: tutup aplikasi lalu gunakan database kosong yang baru.
 - Database lama dimigrasikan otomatis: kolom/tabel baru ditambahkan **tanpa menghapus data**.
   Migrasi mencakup `obat.batas_minimal`, tabel `pengeluaran`, dan akun role `finance`.
-- Bila file cadangan rusak, file dipindahkan menjadi `*.rusak-<waktu>` dan aplikasi mulai dari data awal.
+- Jika ada berkas serialisasi dari versi lama, aplikasi mengimpornya ke database hanya saat database kosong;
+  berkas sumber tetap tersimpan sebagai arsip. Kegagalan koneksi/penyimpanan SQLite tidak dialihkan diam-diam ke file.
+- Foreign key SQLite diaktifkan pada setiap koneksi. Skema baru memiliki tabel master `poli` serta relasi
+  kunjungan, pemeriksaan/resep, pembayaran, dan stok. Trigger referensial juga dipasang agar database lama
+  yang tabelnya sudah terlanjur dibuat tanpa constraint tetap menolak referensi baru yang tidak valid.
 - Password disimpan sebagai hash (PBKDF2 + salt), bukan teks biasa.
 - Jalankan satu instance aplikasi saja pada satu waktu.
 
@@ -140,11 +142,12 @@ Finance adalah role terpisah, bukan lagi tab di bawah Admin. Pemetaan tab ada di
 - `service`: `KlinikService` sebagai pintu depan, lalu `AuthService`, `DokterService`, `PendaftaranService`,
   `PemeriksaanService`, `ObatService`, `KasirService`, dan `FinanceService`; `DataKlinik`, `DataAwalKlinik`,
   `KonteksKlinik`.
-- `db`: `KoneksiDatabase` (koneksi + migrasi skema SQLite), `PenyimpananData` (pilihan database/file),
+- `db`: `KoneksiDatabase` (koneksi + migrasi skema SQLite), `PenyimpananData` (sumber data SQLite dan migrasi legacy),
   `PenyimpananDatabase` (simpan/muat seluruh data), DAO per tabel: `ObatDAO`, `RiwayatStokDAO`,
   `TransaksiDAO`, `KunjunganDAO`, `PasienDAO`, `DokterDAO`, `CounterDb`.
 - `ui`: LoginFrame, MainFrame, AdminPanel, DokterPanel, ApotekPanel, StokObatPanel, KasirPanel, RiwayatPanel,
   JadwalDokterPanel, KelolaDokterPanel, LaporanLabaRugiPanel, FinanceRiwayatPanel, PengeluaranPanel.
+- Ringkasan di panel pendaftaran menampilkan jumlah kunjungan BPJS/Reguler dan pendapatan Reguler dari agregasi SQL.
 - Helper UI: `Tema`, `UiUtil`, `PanelKaca`, `LatarKaca`, `KolomTanggal`, `KolomPassword`, `EksporPdf`, `Logo`.
 
 ## Konsep OOP
