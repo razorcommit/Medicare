@@ -150,7 +150,7 @@ public class KelolaDokterPanel extends JPanel implements Refreshable {
     private void tambah() {
         if (dipilih != null) { modeBaru(); return; }
         String nama = tfNama.getText().trim();
-        String username = usernameOtomatis(nama);
+        String username = service.usernameOtomatis(nama);
         try {
             Dokter d = service.tambahDokterBaru(nama, tfNik.getText().trim(), tfHp.getText().trim(),
                     (Poli) cbPoli.getSelectedItem(), tfJadwal.getText().trim(), username, "dokter123");
@@ -218,20 +218,6 @@ public class KelolaDokterPanel extends JPanel implements Refreshable {
                 UiUtil.warn(this, ex.getMessage());
             }
         }
-    }
-
-    private String usernameOtomatis(String nama) {
-        String dasar = nama == null ? "" : nama.toLowerCase().replaceAll("[^a-z0-9]", "");
-        if (dasar.isBlank()) dasar = "dokter";
-        if (dasar.length() > 24) dasar = dasar.substring(0, 24);
-        String calon = dasar;
-        int n = 1;
-        while (usernameDipakai(calon)) calon = dasar + (++n);
-        return calon;
-    }
-
-    private boolean usernameDipakai(String username) {
-        return service.isUsernameDipakai(username);
     }
 
     private static String samarkan(String teks) {

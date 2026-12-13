@@ -170,25 +170,17 @@ public class PengeluaranPanel extends JPanel implements Refreshable {
 
     private void simpan() {
         LocalDate tanggal = tglForm.getTanggal();
-        if (tanggal == null) {
-            tglForm.tandaiTidakValid();
-            UiUtil.warn(this, "Tanggal pengeluaran wajib diisi dengan format dd/MM/yyyy.");
-            return;
-        }
-        double jumlah = parseUang(tfJumlah.getText());
-        if (jumlah <= 0) {
-            UiUtil.warn(this, "Jumlah pengeluaran harus lebih dari 0.");
-            return;
-        }
+        if (tanggal == null) tglForm.tandaiTidakValid();
         try {
-            service.tambahPengeluaran(tanggal, (KategoriPengeluaran) cbKategori.getSelectedItem(),
-                    tfKeterangan.getText().trim(), jumlah);
-            UiUtil.info(this, "Pengeluaran sebesar " + KlinikService.rupiah(jumlah) + " berhasil disimpan.");
+            Pengeluaran baru = service.tambahPengeluaran(tanggal,
+                    (KategoriPengeluaran) cbKategori.getSelectedItem(),
+                    tfKeterangan.getText().trim(), tfJumlah.getText());
+            UiUtil.info(this, "Pengeluaran sebesar " + KlinikService.rupiah(baru.getJumlah()) + " berhasil disimpan.");
             tglForm.setTanggal(LocalDate.now());
             tfKeterangan.setText("");
             tfJumlah.setText("");
             refresh();
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | IllegalStateException ex) {
             UiUtil.warn(this, ex.getMessage());
         }
     }
@@ -199,16 +191,6 @@ public class PengeluaranPanel extends JPanel implements Refreshable {
         tfKeterangan.setText("");
         tfJumlah.setText("");
         tfKeterangan.requestFocusInWindow();
-    }
-
-    private static double parseUang(String teks) {
-        String angka = teks == null ? "" : teks.replaceAll("[^0-9]", "");
-        if (angka.isEmpty()) return 0;
-        try {
-            return Double.parseDouble(angka);
-        } catch (NumberFormatException e) {
-            return 0;
-        }
     }
 
     @Override public void refresh() {

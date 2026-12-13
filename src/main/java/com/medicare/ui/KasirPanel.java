@@ -322,20 +322,10 @@ public class KasirPanel extends JPanel implements Refreshable {
             lbKembalian.setText("Rp 0");
             return;
         }
-        double bayar = parseUang(tfBayar.getText());
+        double bayar = KlinikService.bacaUang(tfBayar.getText());
         double kembali = bayar - terpilih.getTotalTagihan();
         lbKembalian.setForeground(kembali < 0 ? Tema.BAHAYA : Tema.TEKS);
         lbKembalian.setText(KlinikService.rupiah(Math.max(0, kembali)));
-    }
-
-    private static double parseUang(String teks) {
-        String angka = teks == null ? "" : teks.replaceAll("[^0-9]", "");
-        if (angka.isEmpty()) return 0;
-        try {
-            return Double.parseDouble(angka);
-        } catch (NumberFormatException e) {
-            return 0;
-        }
     }
 
     private void bayar() {
@@ -343,7 +333,7 @@ public class KasirPanel extends JPanel implements Refreshable {
             UiUtil.warn(this, "Pilih pasien dari antrean terlebih dahulu.");
             return;
         }
-        double jumlah = parseUang(tfBayar.getText());
+        double jumlah = KlinikService.bacaUang(tfBayar.getText());
         try {
             Pembayaran p = service.bayar(terpilih, (MetodeBayar) cbMetode.getSelectedItem(), jumlah);
             String struk = service.buatStruk(terpilih);

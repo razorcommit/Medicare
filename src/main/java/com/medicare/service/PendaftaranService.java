@@ -100,7 +100,7 @@ public class PendaftaranService {
         }
         data.daftarPasien.add(k.getPasien());
         data.daftarKunjungan.add(k);
-        konteks.simpan();
+        konteks.simpanBerkas();
         return k;
     }
 
