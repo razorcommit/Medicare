@@ -28,6 +28,7 @@ public class AdminPanel extends JPanel implements Refreshable {
             "No. Antrean", "No. RM", "Nama", "Jenis", "Poli", "Dokter", "Keluhan", "Status");
     private final JTable table = UiUtil.table(model);
     private final JTextField tfCari = UiUtil.kolomCari(26, "Cari nama, No. RM, atau antrean");
+    private final JLabel lbStatistik = UiUtil.label("", 12f, Font.PLAIN, Tema.REDUP);
 
     public AdminPanel(KlinikService service) {
         super(new BorderLayout());
@@ -103,7 +104,7 @@ public class AdminPanel extends JPanel implements Refreshable {
         JPanel isi = new JPanel(new BorderLayout(0, 12));
         isi.setOpaque(false);
 
-        JPanel top = new JPanel(new BorderLayout(10, 0));
+        JPanel top = new JPanel(new BorderLayout(10, 6));
         top.setOpaque(false);
         JLabel cari = UiUtil.label("Live Search (nama / No. RM / antrean):", 13f, Font.PLAIN, Tema.REDUP);
         JPanel kanan = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
@@ -113,8 +114,12 @@ public class AdminPanel extends JPanel implements Refreshable {
         semua.addActionListener(e -> { tfCari.setText(""); refresh(); });
         kanan.add(tfCari);
         kanan.add(semua);
-        top.add(cari, BorderLayout.WEST);
-        top.add(kanan, BorderLayout.CENTER);
+        JPanel pencarian = new JPanel(new BorderLayout(10, 0));
+        pencarian.setOpaque(false);
+        pencarian.add(cari, BorderLayout.WEST);
+        pencarian.add(kanan, BorderLayout.CENTER);
+        top.add(pencarian, BorderLayout.CENTER);
+        top.add(lbStatistik, BorderLayout.SOUTH);
         isi.add(top, BorderLayout.NORTH);
 
         // Live Search memakai DocumentListener -> service -> DAO (LIKE).
@@ -182,6 +187,10 @@ public class AdminPanel extends JPanel implements Refreshable {
     @Override public void refresh() {
         muatDokter();
         tampil(service.getDaftarKunjungan());
+        StatistikKlinik statistik = service.getStatistikKlinik();
+        lbStatistik.setText("Kunjungan BPJS: " + statistik.kunjunganBpjs()
+                + "   |   Reguler: " + statistik.kunjunganReguler()
+                + "   |   Pendapatan Reguler: " + KlinikService.rupiah(statistik.pendapatanReguler()));
     }
 
     private void tampil(List<Kunjungan> data) {

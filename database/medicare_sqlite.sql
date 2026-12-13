@@ -2,6 +2,20 @@
 -- DATABASE SCHEMA: MediCare (Sistem Manajemen Klinik)
 -- Kompatibel dengan SQLite (medicare.db)
 -- =====================================================================
+PRAGMA foreign_keys = ON;
+
+-- Master poli (kode disamakan dengan enum model Poli).
+CREATE TABLE IF NOT EXISTS poli (
+    kode TEXT PRIMARY KEY,
+    nama TEXT NOT NULL UNIQUE,
+    tarif REAL NOT NULL DEFAULT 0 CHECK (tarif >= 0)
+);
+INSERT OR IGNORE INTO poli (kode, nama, tarif) VALUES
+    ('ANAK', 'Poli Anak', 60000),
+    ('IBU_HAMIL', 'Poli Ibu Hamil', 75000),
+    ('THT', 'Poli THT', 70000),
+    ('GIGI', 'Poli Gigi', 80000),
+    ('UMUM', 'Poli Umum', 50000);
 
 -- 1. TABEL DOKTER
 CREATE TABLE IF NOT EXISTS dokter (
@@ -9,7 +23,7 @@ CREATE TABLE IF NOT EXISTS dokter (
     nama TEXT NOT NULL,
     nik TEXT NOT NULL UNIQUE,
     no_hp TEXT NOT NULL,
-    poli TEXT NOT NULL,
+    poli TEXT NOT NULL REFERENCES poli(kode),
     jadwal TEXT NOT NULL
 );
 
@@ -54,7 +68,7 @@ CREATE TABLE IF NOT EXISTS kunjungan (
     nomor_antrean TEXT NOT NULL UNIQUE,
     pasien_rm TEXT NOT NULL,
     dokter_nik TEXT NOT NULL,
-    poli TEXT NOT NULL,
+    poli TEXT NOT NULL REFERENCES poli(kode),
     dokter_pemeriksa_nik TEXT,
     waktu_daftar TEXT NOT NULL,
     status TEXT NOT NULL,
@@ -82,7 +96,7 @@ CREATE TABLE IF NOT EXISTS pemeriksaan (
 CREATE TABLE IF NOT EXISTS resep_item (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     pemeriksaan_id INTEGER NOT NULL,
-    obat_kode TEXT NOT NULL,
+    obat_kode TEXT NOT NULL REFERENCES obat(kode),
     jumlah INTEGER NOT NULL DEFAULT 1,
     aturan_pakai TEXT NOT NULL,
     FOREIGN KEY (pemeriksaan_id) REFERENCES pemeriksaan(id) ON DELETE CASCADE,
@@ -117,7 +131,7 @@ CREATE TABLE IF NOT EXISTS penggantian_dokter (
 -- 10. TABEL RIWAYAT STOK OBAT
 CREATE TABLE IF NOT EXISTS riwayat_stok (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    obat_kode TEXT NOT NULL,
+    obat_kode TEXT NOT NULL REFERENCES obat(kode),
     jenis TEXT NOT NULL,
     jumlah INTEGER NOT NULL,
     stok_sesudah INTEGER NOT NULL,

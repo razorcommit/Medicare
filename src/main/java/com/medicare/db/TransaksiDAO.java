@@ -276,6 +276,35 @@ public class TransaksiDAO {
         return new StatistikTransaksi(0, 0);
     }
 
+    /** Statistik kunjungan BPJS/Reguler dan pendapatan Reguler dihitung oleh SQLite. */
+    public StatistikKlinik getStatistikKlinik() {
+        KoneksiDatabase.inisialisasiSkema();
+        String sql = """
+            SELECT
+                COALESCE(SUM(CASE WHEN UPPER(p.jenis_pasien) = 'BPJS' THEN 1 ELSE 0 END), 0) AS bpjs,
+                COALESCE(SUM(CASE WHEN UPPER(p.jenis_pasien) = 'REGULER' THEN 1 ELSE 0 END), 0) AS reguler,
+                COALESCE(SUM(CASE
+                    WHEN UPPER(p.jenis_pasien) = 'REGULER' AND b.status != 'BATAL'
+                    THEN b.tagihan ELSE 0 END), 0) AS pendapatan_reguler
+            FROM kunjungan k
+            INNER JOIN pasien p ON p.no_rekam_medis = k.pasien_rm
+            LEFT JOIN pembayaran b ON b.kunjungan_antrean = k.nomor_antrean;
+            """;
+        try (Connection conn = KoneksiDatabase.getConnection();
+             Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+            if (rs.next()) {
+                return new StatistikKlinik(
+                        rs.getInt("bpjs"),
+                        rs.getInt("reguler"),
+                        rs.getDouble("pendapatan_reguler"));
+            }
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal menghitung statistik klinik.", e);
+        }
+        return new StatistikKlinik(0, 0, 0);
+    }
+
     /**
      * LAPORAN LABA RUGI KLINIK:
      * Menghitung total transaksi, total omzet, pendapatan layanan poli, pendapatan obat,

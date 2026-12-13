@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MediCare — Pendaftaran Pasien Online</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: topbar('beranda')}"></header>
+
+<main class="wrap">
+    <section class="hero">
+        <div>
+            <p class="eyebrow">Klinik MediCare</p>
+            <h1>Daftar berobat tanpa antre di loket.</h1>
+            <p class="lead">
+                Isi data dari rumah, nomor rekam medis dan nomor antrean langsung terbit,
+                dan data otomatis masuk ke antrean klinik.
+            </p>
+            <div class="hero-actions">
+                <a class="btn btn-primary" th:href="@{/daftar}">Daftar Sekarang</a>
+                <a class="btn btn-outline-light" th:href="@{/cek}">Cek Status Pendaftaran</a>
+            </div>
+        </div>
+
+        <aside class="hero-card">
+            <p class="label" th:text="${sorotan.dilayani} ? 'Sedang dilayani' : 'Antrean berikutnya'">Sedang dilayani</p>
+            <div class="queue"
+                 th:classappend="${sorotan.nomor == null} ? 'none' : ''"
+                 th:text="${sorotan.nomor != null ? sorotan.nomor : '—'}">U-012</div>
+            <p class="sub" th:text="|${sorotan.poliLabel} • ${sorotan.menunggu} antrean menunggu|">Poli Umum • 5 antrean menunggu</p>
+            <a th:href="@{/antrean}">Lihat semua antrean &rarr;</a>
+        </aside>
+    </section>
+
+    <section class="steps">
+        <article class="step">
+            <span class="ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M14 6l4 4" stroke="currentColor" stroke-width="1.8"/>
+                </svg>
+            </span>
+            <div>
+                <h3>Isi formulir</h3>
+                <p>Isi data diri, pilih poli, dan tuliskan keluhan.</p>
+            </div>
+        </article>
+        <article class="step">
+            <span class="ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="6" width="18" height="12" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M9 6v12M15 6v12" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2 3"/>
+                </svg>
+            </span>
+            <div>
+                <h3>Dapat nomor</h3>
+                <p>No. RM dan nomor antrean langsung terbit.</p>
+            </div>
+        </article>
+        <article class="step">
+            <span class="ico">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 20s-7-4.35-7-9a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 4.65-7 9-7 9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M6.5 12h3l1.5-2 2 4 1.5-2h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </span>
+            <div>
+                <h3>Datang dan diperiksa</h3>
+                <p>Tunjukkan nomor antrean ke petugas di klinik.</p>
+            </div>
+        </article>
+    </section>
+
+    <div class="sec-head">
+        <h2>Poli yang tersedia</h2>
+        <p>Pilih poli saat mendaftar</p>
+    </div>
+    <div class="poli-grid">
+        <article class="poli-card" th:each="p : ${poliList}">
+            <h3 th:text="${p.label}">Poli Anak</h3>
+            <div class="price">Rp <b th:text="${#numbers.formatInteger(p.tarif, 0, 'POINT')}">60.000</b></div>
+            <a th:href="@{/daftar(poli=${p.name()})}">Daftar ke poli ini &rarr;</a>
+        </article>
+    </div>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

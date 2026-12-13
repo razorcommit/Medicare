@@ -14,15 +14,12 @@ import java.util.*;
  */
 public class PenyimpananDatabase {
 
-    public boolean adaData() {
-        if (!KoneksiDatabase.isTersedia()) return false;
+    public boolean adaData() throws SQLException {
         KoneksiDatabase.inisialisasiSkema();
         try (Connection conn = KoneksiDatabase.getConnection();
              Statement st = conn.createStatement();
              ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM dokter")) {
             return rs.next() && rs.getInt(1) > 0;
-        } catch (SQLException e) {
-            return false;
         }
     }
 

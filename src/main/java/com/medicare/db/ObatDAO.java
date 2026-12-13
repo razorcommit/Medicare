@@ -36,6 +36,25 @@ public class ObatDAO {
         return cariSatu("SELECT " + KOLOM + " FROM obat WHERE lower(nama) = lower(?)", nama);
     }
 
+    /** Pencarian obat berdasarkan kode atau nama menggunakan PreparedStatement dan LIKE. */
+    public List<Obat> cari(String kataKunci) {
+        KoneksiDatabase.inisialisasiSkema();
+        List<Obat> hasil = new ArrayList<>();
+        String pola = "%" + (kataKunci == null ? "" : kataKunci.trim()) + "%";
+        try (Connection conn = KoneksiDatabase.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "SELECT " + KOLOM + " FROM obat WHERE kode LIKE ? OR nama LIKE ? ORDER BY nama COLLATE NOCASE")) {
+            ps.setString(1, pola);
+            ps.setString(2, pola);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) hasil.add(dariBaris(rs));
+            }
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal mencari data obat.", e);
+        }
+        return hasil;
+    }
+
     /**
      * Kode obat berikutnya (OB011, OB012, ...). Kode obat yang sudah dihapus tidak dipakai ulang,
      * supaya riwayat stoknya tidak tercampur dengan obat baru.

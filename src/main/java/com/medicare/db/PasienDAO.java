@@ -8,6 +8,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
 /** DAO tabel `pasien`: seluruh SQL untuk pasien ada di sini. */
 public class PasienDAO {
@@ -29,6 +31,26 @@ public class PasienDAO {
     /** Pasien terbaru dengan NIK tersebut, atau null bila belum pernah terdaftar. */
     public Pasien findByNik(String nik) {
         return cariSatu("SELECT " + KOLOM + " FROM pasien WHERE nik = ? ORDER BY rowid DESC LIMIT 1", nik);
+    }
+
+    /** Pencarian pasien untuk daftar/admin dengan PreparedStatement dan LIKE. */
+    public List<Pasien> cari(String kataKunci) {
+        KoneksiDatabase.inisialisasiSkema();
+        List<Pasien> hasil = new ArrayList<>();
+        String pola = "%" + (kataKunci == null ? "" : kataKunci.trim()) + "%";
+        String sql = "SELECT " + KOLOM + " FROM pasien "
+                + "WHERE nama LIKE ? OR no_rekam_medis LIKE ? OR nik LIKE ? OR no_hp LIKE ? "
+                + "ORDER BY nama COLLATE NOCASE";
+        try (Connection conn = KoneksiDatabase.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int i = 1; i <= 4; i++) ps.setString(i, pola);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) hasil.add(dariBaris(rs));
+            }
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal mencari data pasien.", e);
+        }
+        return hasil;
     }
 
     public void insert(Pasien p) {

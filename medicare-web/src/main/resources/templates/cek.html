@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cek Status — MediCare</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: topbar('cek')}"></header>
+
+<main class="wrap">
+    <div class="page-head">
+        <h1>Cek Status Pendaftaran</h1>
+        <p>Masukkan NIK atau kode tiket yang kamu terima saat mendaftar.</p>
+    </div>
+
+    <div class="panel">
+        <div class="panel-body">
+            <form class="searchbar" th:action="@{/cek}" method="post">
+                <input type="search" name="kata" th:value="${kata}" required
+                       placeholder="NIK 16 digit atau kode tiket (ONL-...)">
+                <button class="btn btn-blue" type="submit">Cari</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="empty mt-18"
+         th:if="${kata != null and !kata.isEmpty() and hasil != null and hasil.isEmpty()}">
+        Tidak ada pendaftaran dengan NIK / kode tiket <strong th:text="${kata}"></strong>.
+    </div>
+
+    <div class="table-wrap mt-18" th:if="${hasil != null and !hasil.isEmpty()}">
+        <table>
+            <thead>
+            <tr>
+                <th>Kode</th>
+                <th>Nama</th>
+                <th>Poli</th>
+                <th>No. RM</th>
+                <th>Antrean</th>
+                <th>Waktu</th>
+                <th>Status</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="p : ${hasil}">
+                <td th:text="${p.kodeTiket}">ONL</td>
+                <td th:text="${p.nama}">Nama</td>
+                <td th:text="${p.poliLabel}">Poli</td>
+                <td th:text="${p.noRekamMedis}">RM</td>
+                <td th:text="${p.nomorAntrean}">A-001</td>
+                <td th:text="${p.waktuLabel}">Waktu</td>
+                <td>
+                    <span class="badge"
+                          th:classappend="${p.selesai} ? 'badge-ok' : 'badge-wait'"
+                          th:text="${p.statusLabel}">Status</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>
