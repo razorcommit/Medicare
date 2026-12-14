@@ -6,7 +6,9 @@ import com.medicare.service.KlinikService;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /** Admin: pendaftaran pasien, pilih BPJS/Reguler, poli, dokter, dan nomor antrean. */
 public class AdminPanel extends JPanel implements Refreshable {
@@ -25,10 +27,12 @@ public class AdminPanel extends JPanel implements Refreshable {
     private final JComboBox<Dokter> cbDokter = new JComboBox<>();
 
     private final DefaultTableModel model = UiUtil.model(
-            "No. Antrean", "No. RM", "Nama", "Jenis", "Poli", "Dokter", "Keluhan", "Status");
+            "No. Antrean", "No. RM", "Nama", "Alamat", "Jenis", "Poli", "Dokter", "Keluhan", "Status");
     private final JTable table = UiUtil.table(model);
-    private final JTextField tfCari = UiUtil.kolomCari(26, "Cari nama, No. RM, atau antrean");
+    private final JTextField tfCari = UiUtil.kolomCari(26, "Cari nama pasien");
     private final JLabel lbStatistik = UiUtil.label("", 12f, Font.PLAIN, Tema.REDUP);
+    private javax.swing.Timer timerOtomatis;
+    private String penandaTerakhir;
 
     public AdminPanel(KlinikService service) {
         super(new BorderLayout());
@@ -49,10 +53,32 @@ public class AdminPanel extends JPanel implements Refreshable {
         });
         muatDokter();
         toggleBpjs();
-        UiUtil.lebar(table, 104, 90, 130, 78, 96, 88, 128, 175);
+        UiUtil.lebar(table, 104, 90, 130, 150, 78, 96, 88, 128, 175);
         for (JComponent f : new JComponent[]{tfNama, tfAlamat, tfHp, tfNik, tfKeluhan, tfBpjs, cbPoli, cbDokter})
             f.setPreferredSize(new Dimension(280, Tema.TINGGI_KONTROL));
         refresh();
+        mulaiPembaruanOtomatis();
+    }
+
+    /**
+     * Memeriksa database tiap beberapa detik. Bila ada kunjungan baru (mis. dari pendaftaran web),
+     * data dimuat ulang dan tabel diperbarui tanpa menekan tombol. Tombol "Muat Ulang" di header tetap ada.
+     * Form pendaftaran yang sedang diisi tidak disentuh.
+     */
+    private void mulaiPembaruanOtomatis() {
+        penandaTerakhir = service.penandaPerubahanKunjungan();
+        timerOtomatis = new javax.swing.Timer(5000, e -> {
+            if (!isDisplayable()) { timerOtomatis.stop(); return; }   // jendela sudah ditutup / logout
+            if (!isShowing()) return;                                  // tab lain sedang dibuka
+            String penanda = service.penandaPerubahanKunjungan();
+            if (penanda == null || penanda.equals(penandaTerakhir)) return;
+            if (service.muatUlang()) {
+                penandaTerakhir = penanda;
+                muatDokter();
+                muatTabel();
+            }
+        });
+        timerOtomatis.start();
     }
 
     private JComponent buildForm() {
@@ -106,7 +132,7 @@ public class AdminPanel extends JPanel implements Refreshable {
 
         JPanel top = new JPanel(new BorderLayout(10, 6));
         top.setOpaque(false);
-        JLabel cari = UiUtil.label("Live Search (nama / No. RM / antrean):", 13f, Font.PLAIN, Tema.REDUP);
+        JLabel cari = UiUtil.label("Live Search (nama pasien):", 13f, Font.PLAIN, Tema.REDUP);
         JPanel kanan = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         kanan.setOpaque(false);
         tfCari.setPreferredSize(new Dimension(260, Tema.TINGGI_KONTROL));
@@ -127,11 +153,11 @@ public class AdminPanel extends JPanel implements Refreshable {
             @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { liveSearch(); }
             @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { liveSearch(); }
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { liveSearch(); }
-            private void liveSearch() { tampil(service.cari(tfCari.getText().trim())); }
+            private void liveSearch() { tampil(cariNama(tfCari.getText().trim())); }
         });
 
         isi.add(UiUtil.gulirTabel(table), BorderLayout.CENTER);
-        isi.add(UiUtil.redup("Pendaftaran pasien yang masuk akan tampil di sini secara otomatis.", 12f),
+        isi.add(UiUtil.redup("Pendaftaran pasien (termasuk dari web) masuk otomatis dan diperiksa tiap 5 detik.", 12f),
                 BorderLayout.SOUTH);
 
         PanelKaca kartu = UiUtil.kartu("Data Pendaftaran & Antrean", isi);
@@ -141,11 +167,19 @@ public class AdminPanel extends JPanel implements Refreshable {
 
     /** Hanya dokter yang bertugas hari ini (dokter berhalangan tidak tampil, dokter pengganti tampil). */
     private void muatDokter() {
-        Object dipilih = cbDokter.getSelectedItem();
+        Dokter dipilih = (Dokter) cbDokter.getSelectedItem();
         cbDokter.removeAllItems();
         Poli poli = (Poli) cbPoli.getSelectedItem();
         if (poli != null) service.getDokterBertugas(poli).forEach(cbDokter::addItem);
-        if (dipilih != null) cbDokter.setSelectedItem(dipilih);
+        if (dipilih != null) {
+            // Setelah data dimuat ulang objek Dokter berganti, jadi cocokkan lewat NIK.
+            for (int i = 0; i < cbDokter.getItemCount(); i++) {
+                if (Objects.equals(cbDokter.getItemAt(i).getNik(), dipilih.getNik())) {
+                    cbDokter.setSelectedIndex(i);
+                    break;
+                }
+            }
+        }
     }
 
     private void toggleBpjs() {
@@ -186,7 +220,21 @@ public class AdminPanel extends JPanel implements Refreshable {
 
     @Override public void refresh() {
         muatDokter();
-        tampil(service.getDaftarKunjungan());
+        muatTabel();
+    }
+
+    /** Mencari kunjungan hanya berdasarkan nama pasien (tidak membedakan huruf besar/kecil). */
+    private List<Kunjungan> cariNama(String kata) {
+        String dicari = kata.toLowerCase();
+        return service.cari(kata).stream()
+                .filter(k -> k.getPasien().getNama().toLowerCase().contains(dicari))
+                .toList();
+    }
+
+    /** Memuat tabel (mengikuti kata pencarian yang sedang diketik) dan ringkasan statistik. */
+    private void muatTabel() {
+        String kata = tfCari.getText().trim();
+        tampil(kata.isEmpty() ? service.getDaftarKunjungan() : cariNama(kata));
         StatistikKlinik statistik = service.getStatistikKlinik();
         lbStatistik.setText("Kunjungan BPJS: " + statistik.kunjunganBpjs()
                 + "   |   Reguler: " + statistik.kunjunganReguler()
@@ -194,11 +242,37 @@ public class AdminPanel extends JPanel implements Refreshable {
     }
 
     private void tampil(List<Kunjungan> data) {
-        model.setRowCount(0);
+        List<Object[]> baris = new ArrayList<>();
         for (Kunjungan k : data) {
             Pasien p = k.getPasien();
-            model.addRow(new Object[]{k.getNomorAntrean(), p.getNoRekamMedis(), p.getNama(),
+            String alamat = p.getAlamat() == null || p.getAlamat().isBlank() ? "-" : p.getAlamat();
+            baris.add(new Object[]{k.getNomorAntrean(), p.getNoRekamMedis(), p.getNama(), alamat,
                     p.getJenisPasien(), k.getPoli(), k.getDokterPelayan().getNama(), p.getKeluhan(), k.getStatus()});
         }
+        if (samaDenganTabel(baris)) return;   // tidak ada perubahan: jangan menyegarkan (hindari kedip)
+
+        int terpilih = table.getSelectedRow();
+        Object nomorTerpilih = terpilih < 0 ? null : model.getValueAt(table.convertRowIndexToModel(terpilih), 0);
+        model.setRowCount(0);
+        for (Object[] b : baris) model.addRow(b);
+        if (nomorTerpilih != null) {
+            for (int i = 0; i < model.getRowCount(); i++) {
+                if (nomorTerpilih.equals(model.getValueAt(i, 0))) {
+                    int v = table.convertRowIndexToView(i);
+                    table.setRowSelectionInterval(v, v);
+                    break;
+                }
+            }
+        }
+    }
+
+    private boolean samaDenganTabel(List<Object[]> baris) {
+        if (baris.size() != model.getRowCount()) return false;
+        for (int r = 0; r < baris.size(); r++) {
+            for (int c = 0; c < model.getColumnCount(); c++) {
+                if (!Objects.equals(String.valueOf(model.getValueAt(r, c)), String.valueOf(baris.get(r)[c]))) return false;
+            }
+        }
+        return true;
     }
 }

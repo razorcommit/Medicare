@@ -13,6 +13,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -68,10 +69,15 @@ public class PendaftaranService {
                 String noRekamMedis = String.format("RM-%04d", nomorRm);
                 insertPasien(conn, noRekamMedis, nama, nik, noHp, alamat, keluhan, jenisPasien, noBpjs);
 
-                int nomorAntrean = naikkanCounter(conn, "antrean_" + poli.name());
-                String kodeAntrean = String.format("%s-%03d", poli.getKodeAntrean(), nomorAntrean);
-
+                // Nomor antrean mulai dari 001 lagi setiap hari (pukul 00.00). Tanggal ikut di kunci
+                // counter dan di kode (mis. U-261214-001); formatnya sama dengan aplikasi desktop.
                 LocalDateTime sekarang = LocalDateTime.now().withNano(0);
+                LocalDate hari = sekarang.toLocalDate();
+                int nomorAntrean = naikkanCounter(conn,
+                        "antrean_" + poli.name() + "_" + hari.format(DateTimeFormatter.BASIC_ISO_DATE));
+                String kodeAntrean = String.format("%s-%s-%03d", poli.getKodeAntrean(),
+                        hari.format(DateTimeFormatter.ofPattern("yyMMdd")), nomorAntrean);
+
                 insertKunjungan(conn, kodeAntrean, noRekamMedis, dokter.nik(), poli, sekarang);
 
                 String kodeTiket = buatKodeTiket(conn);

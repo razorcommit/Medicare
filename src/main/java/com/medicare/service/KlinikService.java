@@ -142,6 +142,8 @@ public class KlinikService {
     public List<Kunjungan> getDaftarKunjungan() { return pendaftaran.getDaftarKunjungan(); }
     public List<Kunjungan> getKunjunganByStatus(Kunjungan.Status status) { return pendaftaran.getKunjunganByStatus(status); }
     public List<Kunjungan> cari(String kata) { return pendaftaran.cari(kata); }
+    /** Penanda ringan untuk mendeteksi pendaftaran baru di database (mis. dari web); null bila tidak tersedia. */
+    public String penandaPerubahanKunjungan() { return pendaftaran.penandaPerubahan(); }
 
     // ---------- Pemeriksaan (dokter) ----------
     public List<Kunjungan> getAntreanDokter(Dokter d) { return pemeriksaan.getAntreanDokter(d); }
