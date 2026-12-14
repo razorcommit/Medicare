@@ -132,7 +132,6 @@ public class AdminPanel extends JPanel implements Refreshable {
 
         JPanel top = new JPanel(new BorderLayout(10, 6));
         top.setOpaque(false);
-        JLabel cari = UiUtil.label("Live Search (nama pasien):", 13f, Font.PLAIN, Tema.REDUP);
         JPanel kanan = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         kanan.setOpaque(false);
         tfCari.setPreferredSize(new Dimension(260, Tema.TINGGI_KONTROL));
@@ -142,7 +141,6 @@ public class AdminPanel extends JPanel implements Refreshable {
         kanan.add(semua);
         JPanel pencarian = new JPanel(new BorderLayout(10, 0));
         pencarian.setOpaque(false);
-        pencarian.add(cari, BorderLayout.WEST);
         pencarian.add(kanan, BorderLayout.CENTER);
         top.add(pencarian, BorderLayout.CENTER);
         top.add(lbStatistik, BorderLayout.SOUTH);
