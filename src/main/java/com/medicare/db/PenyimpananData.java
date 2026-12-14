@@ -65,6 +65,19 @@ public class PenyimpananData {
         }
     }
 
+    /**
+     * Menyimpan hanya salinan file cadangan (tanpa menyentuh SQLite). Dipakai setelah perubahan sudah
+     * ditulis lewat DAO, supaya SQLite tidak menerima penulisan ganda. Kegagalan menulis cadangan
+     * tidak menggagalkan transaksi karena sumber data utama tetap SQLite.
+     */
+    public void simpanBerkas(DataKlinik data) {
+        try {
+            file.simpan(data);
+        } catch (IOException e) {
+            penangananError.accept("Salinan cadangan gagal ditulis:\n" + e.getMessage());
+        }
+    }
+
     public boolean isMenggunakanDatabase() { return menggunakanDatabase; }
 
     /** Pesan hasil migrasi legacy; null jika tidak ada pesan. */
