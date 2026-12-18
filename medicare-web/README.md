@@ -2,7 +2,7 @@
 
 Web (Spring Boot + Thymeleaf) untuk pasien mendaftar sendiri. Data **langsung ditulis** ke
 database SQLite yang sama dengan aplikasi desktop MediCare, sehingga masuk ke tabel
-`pasien` dan `kunjungan` dan bisa dilihat admin/dokter.
+`pasien` dan `kunjungan` dan otomatis tampil di aplikasi desktop (admin/dokter).
 
 ## Yang dibuat
 
@@ -14,7 +14,6 @@ database SQLite yang sama dengan aplikasi desktop MediCare, sehingga masuk ke ta
 | `/antrean` | Live antrean per poli + cek posisi antrean sendiri |
 | `/sukses/{kode}` | Tiket berisi nomor RM, nomor antrean, kode tiket (bisa dicetak) |
 | `/cek` | Cek status berdasarkan NIK atau kode tiket |
-| `/admin` | Daftar pendaftaran dari web (password default `admin123`) |
 | `/health` | Cek path database yang sedang dipakai |
 
 Fitur tambahan yang mengikuti desain:
@@ -180,7 +179,7 @@ muncul di antrean dengan status **Menunggu Pemeriksaan**.
   File itu akan bisa diunduh siapa saja.
 - Web ini tidak punya login pasien; data yang ditampilkan di `/cek` hanya untuk
   NIK/kode tiket yang dimasukkan.
-- Ganti password admin lewat `app.admin.password` atau env `MEDICARE_ADMIN_PASSWORD`.
+- Web ini tidak punya halaman admin; pengelolaan pendaftaran dilakukan di aplikasi desktop.
 - Untuk demo, jalankan di laptop. Untuk produksi, pasang HTTPS dan batasi akses.
 
 ## Troubleshooting
@@ -200,7 +199,7 @@ muncul di antrean dengan status **Menunggu Pemeriksaan**.
 
 Pengujian dilakukan pada **salinan** database (bukan database asli):
 
-- `GET /`, `/daftar`, `/cek`, `/admin`, `/health` → status 200.
+- `GET /`, `/daftar`, `/cek`, `/health` → status 200.
 - `POST /daftar` → membuat nomor RM, nomor antrean, dan kode tiket; tersimpan di
   `pasien`, `kunjungan`, `pendaftaran_web`; counter ikut naik.
 - `/cek` berdasarkan NIK → status **Menunggu Pemeriksaan** muncul.

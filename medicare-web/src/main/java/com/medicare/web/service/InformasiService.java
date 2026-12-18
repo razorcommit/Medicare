@@ -31,7 +31,7 @@ public class InformasiService {
     private static final Pattern POLA_JADWAL = Pattern.compile(
             "^(.*?)\\s+(\\d{1,2})[.:](\\d{2})\\s*[-–]\\s*(\\d{1,2})[.:](\\d{2})$");
 
-    private static final Pattern POLA_NOMOR_ANTREAN = Pattern.compile("^[A-Za-z]-\\d{1,4}$");
+    private static final Pattern POLA_NOMOR_ANTREAN = Pattern.compile("^[A-Za-z]-(\\d{6}-)?\\d{1,4}$");
 
     private final Database db;
 

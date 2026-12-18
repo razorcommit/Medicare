@@ -12,8 +12,6 @@ import com.medicare.web.service.InformasiService;
 import com.medicare.web.service.PendaftaranService;
 import com.medicare.web.service.ValidasiException;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -33,16 +31,13 @@ public class PendaftaranController {
     private final PendaftaranService service;
     private final InformasiService info;
     private final Database database;
-    private final String adminPassword;
 
     public PendaftaranController(PendaftaranService service,
                                  InformasiService info,
-                                 Database database,
-                                 @Value("${app.admin.password:admin123}") String adminPassword) {
+                                 Database database) {
         this.service = service;
         this.info = info;
         this.database = database;
-        this.adminPassword = adminPassword;
     }
 
     // ---------------- Beranda ----------------
@@ -172,33 +167,6 @@ public class PendaftaranController {
             @RequestParam(name = "hp", required = false) String hp) {
         PasienLama pasien = info.cariPasienLama(nik, rm, hp);
         return pasien == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(pasien);
-    }
-
-    // ---------------- Halaman admin (opsional) ----------------
-
-    @GetMapping("/admin")
-    public String admin(HttpSession session, Model model) {
-        if (session.getAttribute("admin") == null) {
-            return "admin-login";
-        }
-        model.addAttribute("daftar", service.semuaPendaftaran());
-        return "admin";
-    }
-
-    @PostMapping("/admin/login")
-    public String login(@RequestParam("password") String password, HttpSession session, Model model) {
-        if (adminPassword.equals(password)) {
-            session.setAttribute("admin", Boolean.TRUE);
-            return "redirect:/admin";
-        }
-        model.addAttribute("error", "Password salah.");
-        return "admin-login";
-    }
-
-    @PostMapping("/admin/logout")
-    public String logout(HttpSession session) {
-        session.invalidate();
-        return "redirect:/";
     }
 
     // ---------------- Utilitas ----------------

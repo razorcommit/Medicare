@@ -5,16 +5,37 @@ import com.medicare.model.Poli;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 
 /** DAO tabel `kunjungan` (antrean pasien): seluruh SQL untuk pendaftaran kunjungan ada di sini. */
 public class KunjunganDAO {
     private final PasienDAO pasienDAO = new PasienDAO();
 
-    /** Mengambil nomor urut antrean berikutnya untuk satu poli (atomik, tidak akan kembar). */
-    public int ambilNomorAntreanBerikutnya(Poli poli) {
+    /**
+     * Penanda ringan (jumlah baris dan id terbesar) untuk mengetahui apakah ada kunjungan baru di database,
+     * mis. dari pendaftaran web. Murah dijalankan berkala; bandingkan dengan penanda sebelumnya.
+     */
+    public String penandaPerubahan() {
+        try (Connection conn = KoneksiDatabase.getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*), COALESCE(MAX(id), 0) FROM kunjungan");
+             ResultSet rs = ps.executeQuery()) {
+            rs.next();
+            return rs.getInt(1) + ":" + rs.getInt(2);
+        } catch (SQLException e) {
+            throw new DataAksesException("Gagal memeriksa data kunjungan terbaru.", e);
+        }
+    }
+
+    /**
+     * Mengambil nomor urut antrean berikutnya untuk satu poli pada satu tanggal (atomik, tidak akan kembar).
+     * Tanggal ikut dalam kunci counter, sehingga nomor otomatis mulai dari 1 lagi setiap hari (pukul 00.00).
+     */
+    public int ambilNomorAntreanBerikutnya(Poli poli, LocalDate tanggal) {
         try {
-            return CounterDb.naikkan("antrean_" + poli.name());
+            return CounterDb.naikkan("antrean_" + poli.name() + "_" + tanggal.format(DateTimeFormatter.BASIC_ISO_DATE));
         } catch (SQLException e) {
             throw new DataAksesException("Gagal membuat nomor antrean.", e);
         }
