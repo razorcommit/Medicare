@@ -6,7 +6,7 @@
 
 <h3>Daftarkan. Periksa. Layani. Laporkan.</h3>
 
-<p><strong>Sistem Informasi Manajemen Klinik (MEDICARE)</strong> — aplikasi desktop Java Swing yang menghubungkan admin pendaftaran, dokter, apoteker, kasir, dan finance dalam satu alur kunjungan pasien yang tersimpan di SQLite, dilengkapi web pendaftaran mandiri untuk pasien.</p>
+<p><strong>Sistem Informasi Manajemen Klinik (MEDICORE)</strong> — aplikasi desktop Java Swing yang menghubungkan admin pendaftaran, dokter, apoteker, kasir, dan finance dalam satu alur kunjungan pasien yang tersimpan di SQLite, dilengkapi web pendaftaran mandiri untuk pasien.</p>
 
 <p>Antarmuka memakai bahasa desain <em>glass</em> satu warna biru: latar gradasi lembut, panel transparan bersudut membulat, tabel dan kartu yang menyatu dengan latar, serta logo Medicare. Seluruh gaya dipusatkan di satu kelas tema sehingga semua layar terlihat konsisten.</p>
 
@@ -227,6 +227,7 @@ Seluruh layar memakai satu warna biru dengan efek kaca: latar gradasi, panel tra
   <a href="https://www.sqlite.org/"><img src="docs/logos/sqlite.png" alt="SQLite" width="48" height="48"></a>
   <a href="https://spring.io/projects/spring-boot"><img src="https://skillicons.dev/icons?i=spring&amp;theme=dark" alt="Spring Boot" width="48" height="48"></a>
   <a href="https://git-scm.com/"><img src="https://skillicons.dev/icons?i=git&amp;theme=dark" alt="Git" width="48" height="48"></a>
+  <a href="https://github.com/razorcommit/Medicare"><img src="https://skillicons.dev/icons?i=github&amp;theme=dark" alt="GitHub" width="48" height="48"></a>
 </p>
 
 </div>
