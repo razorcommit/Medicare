@@ -29,7 +29,7 @@ public class RiwayatPanel extends JPanel implements Refreshable {
     private LocalDate filterMulai;   // null = tampilkan semua tanggal
     private LocalDate filterAkhir;
     private final DefaultTableModel model = UiUtil.model(
-            "Waktu", "No. Antrean", "Pasien", "Poli", "Jenis", "Total", "Cetak ulang");
+            "Waktu", "No. Antrean", "Pasien", "Poli", "Jenis", "Total", "Cetak ulang", "Status");
     private final JTable table = UiUtil.table(model);
     private final JLabel lblJumlah = new JLabel("0");
     private final JLabel lblTotal = new JLabel("Rp 0");
@@ -43,23 +43,23 @@ public class RiwayatPanel extends JPanel implements Refreshable {
         PanelKaca kartu = new PanelKaca(new BorderLayout(0, 16));
         kartu.setBorder(BorderFactory.createEmptyBorder(22, 24, 18, 24));
 
-        JPanel isi = new JPanel(new BorderLayout(0, 16));
-        isi.setOpaque(false);
-        isi.add(buatKepala(), BorderLayout.NORTH);
-        isi.add(buatRingkasan(), BorderLayout.CENTER);
-
         JPanel tengah = new JPanel(new BorderLayout(0, 14));
         tengah.setOpaque(false);
-        tengah.add(isi, BorderLayout.NORTH);
+        tengah.add(buatKepala(), BorderLayout.NORTH);
         tengah.add(buatTabel(), BorderLayout.CENTER);
-        
+
         JButton btnVoid = new JButton("Batalkan Transaksi");
         btnVoid.addActionListener(e -> prosesVoid());
-        JPanel bawah = new JPanel(new BorderLayout());
+        JPanel barisTombol = new JPanel(new BorderLayout());
+        barisTombol.setOpaque(false);
+        barisTombol.add(btnVoid, BorderLayout.EAST);
+
+        // Summary Bar di bawah tabel
+        JPanel bawah = new JPanel(new BorderLayout(0, 12));
         bawah.setOpaque(false);
-        bawah.add(btnVoid, BorderLayout.EAST);
+        bawah.add(barisTombol, BorderLayout.NORTH);
+        bawah.add(buatRingkasan(), BorderLayout.CENTER);
         tengah.add(bawah, BorderLayout.SOUTH);
-        
         kartu.add(tengah);
         add(kartu, BorderLayout.CENTER);
 
@@ -189,7 +189,7 @@ public class RiwayatPanel extends JPanel implements Refreshable {
 
     private JComponent buatTabel() {
         table.setRowHeight(40);
-        UiUtil.lebar(table, 90, 120, 220, 150, 110, 150, 130);
+        UiUtil.lebar(table, 90, 120, 220, 150, 110, 150, 130, 90);
         table.getColumnModel().getColumn(4).setCellRenderer(UiUtil.lencana());
         UiUtil.kanan(table, 5);
         table.getColumnModel().getColumn(6).setCellRenderer(new TautanRenderer());
@@ -295,23 +295,18 @@ public class RiwayatPanel extends JPanel implements Refreshable {
                     k.getPoli().getLabel(),
                     k.getPasien().getJenisPasien(),
                     KlinikService.rupiah(p.getTagihan()),
-                    "Cetak ulang"
+                    "Cetak ulang",
+                    p.isBatal() ? "BATAL" : "SUKSES"
             });
         }
     }
 
     private void hitungRingkasan() {
         LocalDate hariIni = LocalDate.now();
-        int jumlah = 0;
-        double total = 0;
-        for (Kunjungan k : service.getRiwayatTransaksi()) {
-            Pembayaran p = k.getPembayaran();
-            if (p == null || p.isBatal() || !p.getWaktu().toLocalDate().equals(hariIni)) continue;
-            jumlah++;
-            total += p.getTagihan();
-        }
-        lblJumlah.setText(String.valueOf(jumlah));
-        lblTotal.setText(KlinikService.rupiah(total));
+        // COUNT & SUM dari database, transaksi BATAL tidak dihitung
+        StatistikTransaksi s = service.getRingkasanPeriode(hariIni, hariIni);
+        lblJumlah.setText(String.valueOf(s.getTotalTransaksi()));
+        lblTotal.setText(KlinikService.rupiah(s.getTotalOmzet()));
     }
 
     /** Kolom "Cetak ulang" tampil sebagai tautan biru. */

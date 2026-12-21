@@ -153,17 +153,28 @@ public class KasirService {
 
     /** Pencarian data riwayat transaksi untuk Live Search: SQL LIKE via DAO bila database aktif, selain itu di memori. */
     public List<Kunjungan> cariRiwayat(String kata) {
-        if (kata == null || kata.trim().isEmpty()) {
-            return getRiwayatTransaksi();
-        }
         if (konteks.menggunakanDatabase()) {
             try {
-                return transaksiDAO.cariRiwayatDenganLike(kata.trim());
+                // Query INNER JOIN, juga saat kolom cari kosong. Hasilnya dicocokkan dengan
+                // objek di memori agar data resep (untuk cetak ulang struk) tetap lengkap.
+                List<Kunjungan> hasil = new ArrayList<>();
+                for (Kunjungan baris : transaksiDAO.cariRiwayatDenganLike(kata == null ? "" : kata.trim())) {
+                    for (Kunjungan k : data.daftarKunjungan) {
+                        if (k.getPembayaran() != null && k.getNomorAntrean().equals(baris.getNomorAntrean())) {
+                            hasil.add(k);
+                            break;
+                        }
+                    }
+                }
+                return hasil;
             } catch (DataAksesException e) {
                 System.err.println("Gagal query LIKE riwayat di DAO: " + e.getMessage());
             }
         }
-        String q = kata.toLowerCase();
+        if (kata == null || kata.trim().isEmpty()) {
+            return getRiwayatTransaksi();
+        }
+        String q = kata.trim().toLowerCase();
         List<Kunjungan> r = new ArrayList<>();
         for (Kunjungan k : data.daftarKunjungan) {
             if (k.getPembayaran() == null) continue;

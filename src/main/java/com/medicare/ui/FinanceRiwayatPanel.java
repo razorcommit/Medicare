@@ -24,7 +24,7 @@ public class FinanceRiwayatPanel extends JPanel implements Refreshable {
     private final KolomTanggal dari = new KolomTanggal("dd/mm/yyyy");
     private final KolomTanggal sampai = new KolomTanggal("dd/mm/yyyy");
     private final DefaultTableModel model = UiUtil.model(
-            "Tanggal", "No. Antrean", "Pasien", "Poli", "Jenis", "Kasir", "Total");
+            "Tanggal", "No. Antrean", "Pasien", "Poli", "Jenis", "Kasir", "Total", "Status");
     private final JTable table = UiUtil.table(model);
     private final JLabel lblJumlah = new JLabel("0");
     private final JLabel lblTotal = new JLabel("Rp 0");
@@ -108,7 +108,7 @@ public class FinanceRiwayatPanel extends JPanel implements Refreshable {
 
     private JComponent buatTabel() {
         table.setRowHeight(40);
-        UiUtil.lebar(table, 120, 110, 210, 140, 100, 130, 130);
+        UiUtil.lebar(table, 120, 110, 210, 140, 100, 130, 130, 90);
         table.getColumnModel().getColumn(4).setCellRenderer(UiUtil.lencana());
         UiUtil.kanan(table, 6);
         return UiUtil.gulirTabel(table);
@@ -153,7 +153,8 @@ public class FinanceRiwayatPanel extends JPanel implements Refreshable {
                     k.getPoli().getLabel(),
                     k.getPasien().getJenisPasien(),
                     "Kasir Klinik",
-                    KlinikService.rupiah(p.getTagihan())
+                    KlinikService.rupiah(p.getTagihan()),
+                    p.isBatal() ? "BATAL" : "SUKSES"
             });
         }
     }

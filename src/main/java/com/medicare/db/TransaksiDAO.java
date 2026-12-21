@@ -42,6 +42,7 @@ public class TransaksiDAO {
                 INSERT INTO pembayaran (kunjungan_antrean, kode_transaksi, metode, tagihan, dibayar, kembalian, waktu, status)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(kunjungan_antrean) DO UPDATE SET
+                    kode_transaksi = excluded.kode_transaksi,
                     metode = excluded.metode,
                     tagihan = excluded.tagihan,
                     dibayar = excluded.dibayar,
