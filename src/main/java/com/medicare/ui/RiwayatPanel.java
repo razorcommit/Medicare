@@ -52,8 +52,14 @@ public class RiwayatPanel extends JPanel implements Refreshable {
         tengah.setOpaque(false);
         tengah.add(isi, BorderLayout.NORTH);
         tengah.add(buatTabel(), BorderLayout.CENTER);
-        tengah.add(UiUtil.redup("Klik “Cetak ulang” untuk mencetak struk. Klik kanan baris untuk membatalkan transaksi.", 11.5f),
-                BorderLayout.SOUTH);
+        
+        JButton btnVoid = new JButton("Batalkan Transaksi");
+        btnVoid.addActionListener(e -> prosesVoid());
+        JPanel bawah = new JPanel(new BorderLayout());
+        bawah.setOpaque(false);
+        bawah.add(btnVoid, BorderLayout.EAST);
+        tengah.add(bawah, BorderLayout.SOUTH);
+        
         kartu.add(tengah);
         add(kartu, BorderLayout.CENTER);
 
