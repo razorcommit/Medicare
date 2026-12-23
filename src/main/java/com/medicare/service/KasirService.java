@@ -1,7 +1,7 @@
 package com.medicare.service;
 
 import com.medicare.db.DataAksesException;
-import com.medicare.db.TransaksiDAO;
+import com.medicare.dao.TransaksiDAO;
 import com.medicare.model.*;
 
 import com.lowagie.text.Document;
@@ -63,13 +63,8 @@ public class KasirService {
                 throw new IllegalStateException("Gagal memproses transaksi kasir di database (rollback): " + e.getMessage(), e);
             }
         }
-        konteks.simpanBerkas();
+        konteks.simpan();
         return p;
-    }
-
-    /** Membaca nominal pembayaran dari isian teks (mis. "Rp 100.000" -> 100000). */
-    public static double bacaUang(String teks) {
-        return Uang.baca(teks);
     }
 
     public String buatStruk(Kunjungan k) {
@@ -108,21 +103,11 @@ public class KasirService {
         if (kodeTransaksi == null || kodeTransaksi.trim().isEmpty()) {
             throw new IllegalArgumentException("Kode transaksi tidak valid.");
         }
-        String kode = kodeTransaksi.trim();
-
-        // Aturan bisnis: transaksi yang sudah BATAL tidak boleh dibatalkan dua kali.
-        for (Kunjungan k : data.daftarKunjungan) {
-            Pembayaran b = k.getPembayaran();
-            if (b != null && b.getKodeTransaksi().equalsIgnoreCase(kode) && b.isBatal()) {
-                throw new IllegalStateException("Transaksi " + b.getKodeTransaksi()
-                        + " sudah berstatus BATAL sebelumnya.");
-            }
-        }
 
         // 1. Eksekusi pembatalan atomik dan pengembalian stok di database SQLite via TransaksiDAO
         if (konteks.menggunakanDatabase()) {
             try {
-                transaksiDAO.batalkanTransaksiAtomik(kode);
+                transaksiDAO.batalkanTransaksiAtomik(kodeTransaksi.trim());
             } catch (DataAksesException e) {
                 throw new IllegalStateException("Gagal membatalkan transaksi di database: " + e.getMessage(), e);
             }
@@ -130,7 +115,7 @@ public class KasirService {
 
         // 2. Sinkronkan status di objek memori
         for (Kunjungan k : data.daftarKunjungan) {
-            if (k.getPembayaran() != null && k.getPembayaran().getKodeTransaksi().equalsIgnoreCase(kode)) {
+            if (k.getPembayaran() != null && k.getPembayaran().getKodeTransaksi().equalsIgnoreCase(kodeTransaksi.trim())) {
                 k.getPembayaran().setStatus("BATAL");
                 k.setStatus(Kunjungan.Status.MENUNGGU_PEMBAYARAN);
                 // Kembalikan stok di memori
@@ -142,7 +127,7 @@ public class KasirService {
                 break;
             }
         }
-        konteks.simpanBerkas();
+        konteks.simpan();
     }
 
     public List<Kunjungan> getRiwayatTransaksi() {
@@ -153,28 +138,17 @@ public class KasirService {
 
     /** Pencarian data riwayat transaksi untuk Live Search: SQL LIKE via DAO bila database aktif, selain itu di memori. */
     public List<Kunjungan> cariRiwayat(String kata) {
+        if (kata == null || kata.trim().isEmpty()) {
+            return getRiwayatTransaksi();
+        }
         if (konteks.menggunakanDatabase()) {
             try {
-                // Query INNER JOIN, juga saat kolom cari kosong. Hasilnya dicocokkan dengan
-                // objek di memori agar data resep (untuk cetak ulang struk) tetap lengkap.
-                List<Kunjungan> hasil = new ArrayList<>();
-                for (Kunjungan baris : transaksiDAO.cariRiwayatDenganLike(kata == null ? "" : kata.trim())) {
-                    for (Kunjungan k : data.daftarKunjungan) {
-                        if (k.getPembayaran() != null && k.getNomorAntrean().equals(baris.getNomorAntrean())) {
-                            hasil.add(k);
-                            break;
-                        }
-                    }
-                }
-                return hasil;
+                return transaksiDAO.cariRiwayatDenganLike(kata.trim());
             } catch (DataAksesException e) {
                 System.err.println("Gagal query LIKE riwayat di DAO: " + e.getMessage());
             }
         }
-        if (kata == null || kata.trim().isEmpty()) {
-            return getRiwayatTransaksi();
-        }
-        String q = kata.trim().toLowerCase();
+        String q = kata.toLowerCase();
         List<Kunjungan> r = new ArrayList<>();
         for (Kunjungan k : data.daftarKunjungan) {
             if (k.getPembayaran() == null) continue;
@@ -205,20 +179,26 @@ public class KasirService {
         return new StatistikTransaksi(totalTrx, totalOmzet);
     }
 
-    public StatistikKlinik getStatistikKlinik() {
-        if (konteks.menggunakanDatabase()) return transaksiDAO.getStatistikKlinik();
-        int bpjs = 0;
-        int reguler = 0;
-        double pendapatanReguler = 0;
+    /** Statistik kunjungan BPJS vs Reguler (COUNT & SUM) untuk kartu statistik AdminPanel. */
+    public StatistikJenisPasien getStatistikJenisPasien() {
+        if (konteks.menggunakanDatabase()) {
+            return transaksiDAO.getStatistikJenisPasien();
+        }
+        // Fallback perhitungan di memori
+        int jumlahBpjs = 0;
+        int jumlahReguler = 0;
+        double totalReguler = 0;
         for (Kunjungan k : data.daftarKunjungan) {
-            if (k.getPasien() instanceof PasienBPJS) bpjs++;
-            else {
-                reguler++;
-                if (k.getPembayaran() != null && !k.getPembayaran().isBatal())
-                    pendapatanReguler += k.getPembayaran().getTagihan();
+            if (k.getPembayaran() != null && !k.getPembayaran().isBatal()) {
+                if ("BPJS".equalsIgnoreCase(k.getPasien().getJenisPasien())) {
+                    jumlahBpjs++;
+                } else {
+                    jumlahReguler++;
+                    totalReguler += k.getPembayaran().getTagihan();
+                }
             }
         }
-        return new StatistikKlinik(bpjs, reguler, pendapatanReguler);
+        return new StatistikJenisPasien(jumlahBpjs, jumlahReguler, totalReguler);
     }
 
     /** Laporan laba rugi klinik (untuk admin). */
@@ -339,7 +319,7 @@ public class KasirService {
         Font fTebal = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9);
 
         Document dok = new Document(PageSize.A4.rotate(), 36, 36, 36, 36);
-        // Catatan: dok.close() menulis seluruh isi PDF, jadi harus dipanggil SEBELUM stream ditutup.
+        // Dokumen harus ditutup sebelum stream-nya, supaya PDF selesai ditulis.
         try (FileOutputStream fos = new FileOutputStream(berkas)) {
             PdfWriter.getInstance(dok, fos);
             dok.open();
@@ -382,9 +362,7 @@ public class KasirService {
         } catch (DocumentException e) {
             throw new IOException("Gagal membuat PDF: " + e.getMessage(), e);
         } finally {
-            if (dok.isOpen()) {
-                dok.close();
-            }
+            if (dok.isOpen()) dok.close();
         }
     }
 

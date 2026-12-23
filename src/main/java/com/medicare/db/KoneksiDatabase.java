@@ -52,8 +52,6 @@ public final class KoneksiDatabase {
         // Aktifkan foreign keys di SQLite
         try (Statement st = conn.createStatement()) {
             st.execute("PRAGMA foreign_keys = ON;");
-            // Tunggu sebentar bila web sedang menulis, supaya tidak langsung "database is locked".
-            st.execute("PRAGMA busy_timeout = 5000;");
         }
         return conn;
     }
@@ -64,28 +62,12 @@ public final class KoneksiDatabase {
     public static void inisialisasiSkema() {
         try (Connection conn = getConnection(); Statement st = conn.createStatement()) {
             st.executeUpdate("""
-                CREATE TABLE IF NOT EXISTS poli (
-                    kode TEXT PRIMARY KEY,
-                    nama TEXT NOT NULL UNIQUE,
-                    tarif REAL NOT NULL DEFAULT 0 CHECK (tarif >= 0)
-                );
-            """);
-            st.executeUpdate("""
-                INSERT OR IGNORE INTO poli (kode, nama, tarif) VALUES
-                ('ANAK', 'Poli Anak', 60000),
-                ('IBU_HAMIL', 'Poli Ibu Hamil', 75000),
-                ('THT', 'Poli THT', 70000),
-                ('GIGI', 'Poli Gigi', 80000),
-                ('UMUM', 'Poli Umum', 50000);
-            """);
-
-            st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS dokter (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     nama TEXT NOT NULL,
                     nik TEXT NOT NULL UNIQUE,
                     no_hp TEXT NOT NULL,
-                    poli TEXT NOT NULL REFERENCES poli(kode),
+                    poli TEXT NOT NULL,
                     jadwal TEXT NOT NULL
                 );
             """);
@@ -98,7 +80,7 @@ public final class KoneksiDatabase {
                     password_salt TEXT NOT NULL,
                     nama_tampil TEXT NOT NULL,
                     role TEXT NOT NULL,
-                    dokter_nik TEXT REFERENCES dokter(nik) ON DELETE SET NULL,
+                    dokter_nik TEXT,
                     nik TEXT
                 );
             """);
@@ -143,7 +125,7 @@ public final class KoneksiDatabase {
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS riwayat_stok (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    obat_kode TEXT NOT NULL REFERENCES obat(kode),
+                    obat_kode TEXT NOT NULL,
                     jenis TEXT NOT NULL,
                     jumlah INTEGER NOT NULL,
                     stok_sesudah INTEGER NOT NULL,
@@ -169,10 +151,10 @@ public final class KoneksiDatabase {
                 CREATE TABLE IF NOT EXISTS kunjungan (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     nomor_antrean TEXT NOT NULL UNIQUE,
-                    pasien_rm TEXT NOT NULL REFERENCES pasien(no_rekam_medis),
-                    dokter_nik TEXT NOT NULL REFERENCES dokter(nik),
-                    poli TEXT NOT NULL REFERENCES poli(kode),
-                    dokter_pemeriksa_nik TEXT REFERENCES dokter(nik) ON DELETE SET NULL,
+                    pasien_rm TEXT NOT NULL,
+                    dokter_nik TEXT NOT NULL,
+                    poli TEXT NOT NULL,
+                    dokter_pemeriksa_nik TEXT,
                     waktu_daftar TEXT NOT NULL,
                     status TEXT NOT NULL,
                     dipanggil INTEGER NOT NULL DEFAULT 0,
@@ -183,7 +165,7 @@ public final class KoneksiDatabase {
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS pemeriksaan (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    kunjungan_antrean TEXT NOT NULL UNIQUE REFERENCES kunjungan(nomor_antrean) ON DELETE CASCADE,
+                    kunjungan_antrean TEXT NOT NULL UNIQUE,
                     tinggi_badan REAL,
                     berat_badan REAL,
                     tekanan_darah TEXT,
@@ -196,8 +178,8 @@ public final class KoneksiDatabase {
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS resep_item (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    pemeriksaan_id INTEGER NOT NULL REFERENCES pemeriksaan(id) ON DELETE CASCADE,
-                    obat_kode TEXT NOT NULL REFERENCES obat(kode),
+                    pemeriksaan_id INTEGER NOT NULL,
+                    obat_kode TEXT NOT NULL,
                     jumlah INTEGER NOT NULL DEFAULT 1,
                     aturan_pakai TEXT NOT NULL
                 );
@@ -206,7 +188,7 @@ public final class KoneksiDatabase {
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS pembayaran (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    kunjungan_antrean TEXT NOT NULL UNIQUE REFERENCES kunjungan(nomor_antrean),
+                    kunjungan_antrean TEXT NOT NULL UNIQUE,
                     kode_transaksi TEXT NOT NULL UNIQUE,
                     metode TEXT NOT NULL DEFAULT 'CASH',
                     tagihan REAL NOT NULL DEFAULT 0,
@@ -224,8 +206,8 @@ public final class KoneksiDatabase {
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS penggantian_dokter (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    dokter_asal_nik TEXT NOT NULL REFERENCES dokter(nik),
-                    dokter_pengganti_nik TEXT NOT NULL REFERENCES dokter(nik),
+                    dokter_asal_nik TEXT NOT NULL,
+                    dokter_pengganti_nik TEXT NOT NULL,
                     tanggal TEXT NOT NULL,
                     alasan TEXT
                 );
@@ -247,46 +229,8 @@ public final class KoneksiDatabase {
                     nilai INTEGER NOT NULL DEFAULT 0
                 );
             """);
-
-            // Tabel pada instalasi lama tidak bisa diberi FOREIGN KEY dengan ALTER TABLE.
-            // Trigger berikut menegakkan referensi yang sama tanpa menghapus/membangun ulang data lama.
-            pasangTriggerReferensi(st, "dokter", "poli", "NEW.poli", "kode");
-            pasangTriggerReferensi(st, "kunjungan", "pasien", "NEW.pasien_rm", "no_rekam_medis");
-            pasangTriggerReferensi(st, "kunjungan", "dokter", "NEW.dokter_nik", "nik");
-            pasangTriggerReferensi(st, "kunjungan", "poli", "NEW.poli", "kode");
-            pasangTriggerReferensiOpsional(st, "kunjungan", "dokter", "NEW.dokter_pemeriksa_nik", "nik");
-            pasangTriggerReferensi(st, "pemeriksaan", "kunjungan", "NEW.kunjungan_antrean", "nomor_antrean");
-            pasangTriggerReferensi(st, "resep_item", "pemeriksaan", "NEW.pemeriksaan_id", "id");
-            pasangTriggerReferensi(st, "resep_item", "obat", "NEW.obat_kode", "kode");
-            pasangTriggerReferensi(st, "pembayaran", "kunjungan", "NEW.kunjungan_antrean", "nomor_antrean");
-            pasangTriggerReferensi(st, "riwayat_stok", "obat", "NEW.obat_kode", "kode");
-            pasangTriggerReferensi(st, "penggantian_dokter", "dokter", "NEW.dokter_asal_nik", "nik");
-            pasangTriggerReferensi(st, "penggantian_dokter", "dokter", "NEW.dokter_pengganti_nik", "nik");
         } catch (SQLException e) {
             System.err.println("Peringatan inisialisasi skema SQLite: " + e.getMessage());
-        }
-    }
-
-    private static void pasangTriggerReferensi(Statement st, String tabel, String induk,
-                                                String nilai, String kolomInduk) throws SQLException {
-        pasangTriggerReferensi(st, tabel, induk, nilai, kolomInduk, false);
-    }
-
-    private static void pasangTriggerReferensiOpsional(Statement st, String tabel, String induk,
-                                                        String nilai, String kolomInduk) throws SQLException {
-        pasangTriggerReferensi(st, tabel, induk, nilai, kolomInduk, true);
-    }
-
-    private static void pasangTriggerReferensi(Statement st, String tabel, String induk,
-                                                String nilai, String kolomInduk, boolean opsional) throws SQLException {
-        String error = "Referensi " + tabel + " -> " + induk + " tidak valid";
-        for (String aksi : new String[]{"INSERT", "UPDATE"}) {
-            String when = (opsional ? nilai + " IS NOT NULL AND " : "")
-                    + "NOT EXISTS (SELECT 1 FROM " + induk + " WHERE " + kolomInduk + " = " + nilai + ")";
-            String kolomChild = nilai.replace("NEW.", "");
-            String nama = "cek_" + tabel + "_" + kolomChild + "_" + aksi.toLowerCase();
-            st.executeUpdate("CREATE TRIGGER IF NOT EXISTS " + nama + " BEFORE " + aksi + " ON " + tabel
-                    + " WHEN " + when + " BEGIN SELECT RAISE(ABORT, '" + error + "'); END;");
         }
     }
 }
