@@ -1,445 +1,219 @@
-<div align="center">
+# MEDICORE - Sistem Informasi Manajemen Klinik (Prototype)
 
-<a id="top"></a>
+Aplikasi desktop Java (Swing) berbasis OOP. Data disimpan di **SQLite** (`medicare.db`) sehingga tetap ada
+setelah aplikasi ditutup, dengan file cadangan sebagai lapisan kedua.
 
-<h1>MEDICARE</h1>
+## Penyimpanan data
+- **Database utama**: `medicare.db` di folder kerja aplikasi. Lokasi bisa diganti dengan
+  `java -Dmedicore.db=/lokasi/medicare.db -jar ...`.
+- **Cadangan file**: `~/.medicore/medicore-data.dat`. Bisa diganti dengan
+  `java -Dmedicore.data=/lokasi/file.dat -jar ...`.
+- Data disimpan otomatis setiap ada perubahan (pendaftaran, pemeriksaan, stok, pembayaran, kelola dokter, pengeluaran, dst).
+- Saat pertama dijalankan (database/file belum ada) dibuat data awal: akun demo, dokter, dan obat.
+- Untuk mengulang dari data awal: tutup aplikasi lalu hapus `medicare.db` dan file cadangan.
+- Database lama dimigrasikan otomatis: kolom/tabel baru ditambahkan **tanpa menghapus data**.
+  Migrasi mencakup `obat.batas_minimal`, tabel `pengeluaran`, dan akun role `finance`.
+- Bila file cadangan rusak, file dipindahkan menjadi `*.rusak-<waktu>` dan aplikasi mulai dari data awal.
+- Password disimpan sebagai hash (PBKDF2 + salt), bukan teks biasa.
+- Jalankan satu instance aplikasi saja pada satu waktu.
 
-<h3>Daftarkan. Periksa. Layani. Laporkan.</h3>
+## Cara menjalankan
+Prasyarat: JDK 17+ dan Maven.
 
-<p><strong>Sistem Informasi Manajemen Klinik (MEDICORE)</strong> — aplikasi desktop Java Swing yang menghubungkan admin pendaftaran, dokter, apoteker, kasir, dan finance dalam satu alur kunjungan pasien yang tersimpan di SQLite, dilengkapi web pendaftaran mandiri untuk pasien.</p>
-
-<p>Antarmuka memakai bahasa desain <em>glass</em> satu warna biru: latar gradasi lembut, panel transparan bersudut membulat, tabel dan kartu yang menyatu dengan latar, serta logo Medicare. Seluruh gaya dipusatkan di satu kelas tema sehingga semua layar terlihat konsisten.</p>
-
-<p>
-  <a href="https://openjdk.org/"><img src="docs/logos/java.png" alt="Java" width="44" height="44"></a>
-  <a href="https://www.sqlite.org/"><img src="docs/logos/sqlite.png" alt="SQLite" width="44" height="44"></a>
-  <a href="https://maven.apache.org/"><img src="docs/logos/maven.png" alt="Apache Maven" width="44" height="44"></a>
-  <a href="https://spring.io/projects/spring-boot"><img src="https://skillicons.dev/icons?i=spring&amp;theme=dark" alt="Spring Boot" width="44" height="44"></a>
-  <a href="https://git-scm.com/"><img src="https://skillicons.dev/icons?i=git&amp;theme=dark" alt="Git" width="44" height="44"></a>
-  <a href="https://github.com/razorcommit/Medicare"><img src="https://skillicons.dev/icons?i=github&amp;theme=dark" alt="GitHub" width="44" height="44"></a>
-</p>
-
-<p>
-  <a href="https://openjdk.org/"><img src="https://img.shields.io/badge/Java-17-007396?logo=openjdk&amp;logoColor=white" alt="Java 17"></a>
-  <a href="https://www.sqlite.org/"><img src="https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&amp;logoColor=white" alt="Database: SQLite"></a>
-  <a href="https://maven.apache.org/"><img src="https://img.shields.io/badge/Build-Maven-8C2136?logo=apache-maven&amp;logoColor=white" alt="Build: Maven"></a>
-  <a href="https://docs.oracle.com/javase/tutorial/uiswing/"><img src="https://img.shields.io/badge/UI-Java_Swing-0A47A3" alt="UI: Java Swing"></a>
-  <a href="#keterbatasan"><img src="https://img.shields.io/badge/Status-prototype-6B9BF2" alt="Status: prototype"></a>
-</p>
-
-<p>
-  <a href="https://github.com/razorcommit/Medicare">Repositori</a> ·
-  <a href="https://github.com/razorcommit/Medicare/issues">Issues</a> ·
-  <a href="#daftar-isi">Daftar isi</a> ·
-  <a href="#tampilan-aplikasi">Tampilan</a> ·
-  <a href="#instalasi">Mulai cepat</a>
-</p>
-
-</div>
-
----
-
-<a id="daftar-isi"></a>
-
-## Daftar Isi
-
-1. [Ringkasan](#ringkasan)
-2. [Fitur](#fitur)
-3. [Tampilan Aplikasi](#tampilan-aplikasi)
-4. [Teknologi](#teknologi)
-5. [Arsitektur](#arsitektur)
-6. [Database](#database)
-7. [Instalasi](#instalasi)
-8. [Web Pendaftaran Pasien](#web-pasien)
-9. [Konsep OOP](#konsep-oop)
-10. [Keterbatasan](#keterbatasan)
-11. [Informasi Proyek](#informasi-proyek)
-
----
-
-<a id="ringkasan"></a>
-
-## Ringkasan
-
-Aplikasi ini membantu klinik mengelola satu kunjungan pasien dari awal sampai akhir. Admin mendaftarkan pasien dan memilih poli serta dokter, dokter mengisi pemeriksaan dan resep, apoteker menyerahkan obat sesuai stok, kasir menerima pembayaran dan mencetak struk, lalu finance membaca laba rugi dan mencatat pengeluaran. Setiap kunjungan membawa status yang berpindah antarperan, dan semua angka pada dasbor dihitung dari data SQLite, bukan daftar tetap.
-
-Antarmuka ditulis dengan Java Swing murni memakai tema kaca satu warna biru. Teks tetap solid di atas panel transparan agar mudah dibaca. Tidak ada server atau akun daring yang dibutuhkan untuk aplikasi desktop.
-
-| Sekilas | |
-| --- | --- |
-| Jenis aplikasi | Desktop lokal (Java Swing) + web pendaftaran pasien (Spring Boot) |
-| Pengguna | Admin, Dokter, Apoteker, Kasir, Finance |
-| Penyimpanan | SQLite — `medicare.db` |
-| Build | Apache Maven |
-| Bahasa / runtime | Java 17 |
-| Ekspor | CSV dan PDF (OpenPDF 1.3.30) |
-| Status proyek | Prototype untuk tugas kuliah |
-| Lisensi | Belum ditentukan di repositori |
-
----
-
-<a id="fitur"></a>
-
-## Fitur
-
-### Akun dan peran
-
-| | Fitur | Implementasi |
-| --- | --- | --- |
-| 🔐 | Login | Username dan password; password disimpan sebagai hash PBKDF2 dengan salt, bukan teks biasa |
-| 👥 | Pemisahan peran | Role `ADMIN`, `DOKTER`, `APOTEKER`, `KASIR`, `FINANCE` menentukan tab yang tampil (`ui/MainFrame.java`) |
-| 👁️ | Tampilkan password | Ikon mata pada kolom password di login, lupa password, tambah dokter, dan reset password |
-| 🔁 | Lupa password | Dokter, apoteker, dan kasir memverifikasi username + NIK terdaftar lalu membuat password baru (min. 6 karakter) |
-| 🚫 | Kunci percobaan | Setelah 5 kali gagal, username dikunci 5 menit; pesan gagal diseragamkan agar tidak membocorkan username |
-
-| Peran | Tab |
-| --- | --- |
-| Admin | Pendaftaran Pasien · Jadwal & Pengganti Dokter · Kelola Dokter |
-| Dokter | Pemeriksaan Pasien |
-| Apoteker | Resep Masuk · Stok Obat |
-| Kasir | Pembayaran · Riwayat Transaksi |
-| Finance | Laporan Laba Rugi · Riwayat Transaksi · Pengeluaran |
-
-### Alur kunjungan pasien
-
-| | Tahap | Peran | Status kunjungan |
-| --- | --- | --- | --- |
-| 📝 | Pendaftaran: data pasien, BPJS/Reguler, poli, dokter dan jadwal; sistem memberi No. Rekam Medis dan No. Antrean | Admin | `MENUNGGU_PEMERIKSAAN` |
-| 🩺 | Pemeriksaan: panggil pasien, isi diagnosis dan catatan, tambah resep | Dokter | `MENUNGGU_APOTEK` |
-| 💊 | Penyerahan obat: cek stok, stok berkurang, Cetak Etiket | Apoteker | `MENUNGGU_PEMBAYARAN` |
-| 💳 | Pembayaran: rincian tagihan, uang diterima, kembalian langsung, Bayar dan Cetak Struk | Kasir | `SELESAI` |
-| 📊 | Pelaporan: laba rugi, riwayat transaksi, pencatatan pengeluaran | Finance | — |
-
-### Pendaftaran dan dokter
-
-| | Fitur | Implementasi |
-| --- | --- | --- |
-| 🧾 | Pendaftaran pasien | Nama, alamat, no HP, NIK, keluhan; pasien BPJS memakai No. BPJS, pasien Reguler membayar penuh |
-| 🔄 | Antrean otomatis | Tabel pendaftaran memeriksa database tiap 5 detik dan memuat ulang bila ada kunjungan baru, termasuk dari web pasien; pencarian berdasarkan nama pasien |
-| 📅 | Jadwal dokter | Dokter yang berhalangan hari ini tidak muncul di pendaftaran; dokter pengganti muncul |
-| 🔄 | Dokter pengganti | Pilih dokter berhalangan, pengganti dari poli yang sama, tanggal, dan alasan; bisa dibatalkan |
-| 👨‍⚕️ | Kelola dokter | Tambah dokter beserta akun login (password awal `dokter123`), ubah, hapus, dan reset password |
-| 🛡️ | Perlindungan hapus | Dokter tidak bisa dihapus bila masih ada pasien menunggu di poli itu dan tidak ada dokter lain yang bertugas |
-
-### Apotek dan stok
-
-| | Fitur | Implementasi |
-| --- | --- | --- |
-| 💊 | Resep masuk | Tabel resep dan kartu detail; **Serahkan Obat** mengurangi stok dan memindahkan pasien ke kasir |
-| 🏷️ | Etiket | **Cetak Etiket** menampilkan etiket obat pasien |
-| 📦 | Stok obat | Tabel dan form **Data Obat** dua kolom dengan pencarian langsung; Simpan Stok, Obat Baru (kode `OB...` otomatis), Hapus |
-| ⚠️ | Batas minimal | Setiap obat punya batas sendiri; status **Cukup / Menipis / Habis** dan peringatan saat apoteker login |
-
-### Kasir dan finance
-
-| | Fitur | Implementasi |
-| --- | --- | --- |
-| 💳 | Pembayaran | Kartu antrean di kiri, rincian tagihan dan form pembayaran di kanan; input uang menerima angka dengan atau tanpa pemisah |
-| 🏥 | Potongan BPJS | Rincian menampilkan tarif layanan, tiap obat, subtotal, potongan BPJS, lalu total (`PasienBPJS.PERSEN_DITANGGUNG`, sekarang 100) |
-| 🧾 | Riwayat dan Void | Pencarian, filter tanggal, ekspor CSV/PDF, Cetak ulang; Void lewat klik kanan dan stok resep dikembalikan |
-| 📈 | Laporan laba rugi | Periode Mingguan/Bulanan/Tahunan, empat kartu KPI, grafik arus kas, ringkasan per kategori, Ekspor PDF |
-| 💸 | Pengeluaran | Catat tanggal, kategori, keterangan, dan jumlah; langsung mengurangi laba bersih |
-
----
-
-<a id="tampilan-aplikasi"></a>
-
-## Tampilan Aplikasi
-
-Seluruh layar memakai satu warna biru dengan efek kaca: latar gradasi, panel transparan bersudut membulat, tabel menyatu dengan latar, dan tab aktif berbentuk pil biru yang berada tepat di tengah.
-
-> Tangkapan layar di bawah dibuat dari tampilan aplikasi dengan data demo. Ganti dengan tangkapan layar terbaru dari mesin Anda bila tampilan berubah.
-
-<table>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/login.png" alt="Halaman login" width="400"><br>
-      <em>Login — logo Medicare, fitur, dan kartu masuk</em>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/admin-pendaftaran.png" alt="Admin: pendaftaran pasien" width="400"><br>
-      <em>Admin — pendaftaran pasien</em>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/admin-jadwal.png" alt="Admin: jadwal dan pengganti dokter" width="400"><br>
-      <em>Admin — jadwal dan dokter pengganti</em>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/admin-kelola-dokter.png" alt="Admin: kelola dokter" width="400"><br>
-      <em>Admin — kelola dokter</em>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/dokter.png" alt="Dokter: pemeriksaan pasien" width="400"><br>
-      <em>Dokter — antrean dan pemeriksaan</em>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/apoteker-resep.png" alt="Apoteker: resep masuk" width="400"><br>
-      <em>Apoteker — resep masuk</em>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/apoteker-stok.png" alt="Apoteker: stok obat" width="400"><br>
-      <em>Apoteker — stok obat</em>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/kasir-pembayaran.png" alt="Kasir: pembayaran" width="400"><br>
-      <em>Kasir — pembayaran dan struk</em>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/kasir-riwayat.png" alt="Kasir: riwayat transaksi" width="400"><br>
-      <em>Kasir — riwayat transaksi</em>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/finance-laba-rugi.png" alt="Finance: laporan laba rugi" width="400"><br>
-      <em>Finance — laporan laba rugi</em>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/finance-riwayat.png" alt="Finance: riwayat transaksi" width="400"><br>
-      <em>Finance — riwayat transaksi</em>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/finance-pengeluaran.png" alt="Finance: pengeluaran" width="400"><br>
-      <em>Finance — pengeluaran</em>
-    </td>
-  </tr>
-</table>
-
----
-
-<a id="teknologi"></a>
-
-## Teknologi
-
-<div align="center">
-
-<p>
-  <a href="https://openjdk.org/"><img src="docs/logos/java.png" alt="Java" width="48" height="48"></a>
-  <a href="https://maven.apache.org/"><img src="docs/logos/maven.png" alt="Apache Maven" width="48" height="48"></a>
-  <a href="https://www.sqlite.org/"><img src="docs/logos/sqlite.png" alt="SQLite" width="48" height="48"></a>
-  <a href="https://spring.io/projects/spring-boot"><img src="https://skillicons.dev/icons?i=spring&amp;theme=dark" alt="Spring Boot" width="48" height="48"></a>
-  <a href="https://git-scm.com/"><img src="https://skillicons.dev/icons?i=git&amp;theme=dark" alt="Git" width="48" height="48"></a>
-  <a href="https://github.com/razorcommit/Medicare"><img src="https://skillicons.dev/icons?i=github&amp;theme=dark" alt="GitHub" width="48" height="48"></a>
-</p>
-
-</div>
-
-| Teknologi | Versi (dari `pom.xml`) | Peran dalam proyek |
-| --- | --- | --- |
-| [Java](https://openjdk.org/) | 17 | Bahasa dan runtime; UI Swing, `java.time`, `java.sql` |
-| [Apache Maven](https://maven.apache.org/) | — | Build, dependensi, dan `exec:java` (kelas utama `com.medicare.Main`) |
-| [SQLite JDBC](https://github.com/xerial/sqlite-jdbc) | 3.45.1.0 | Penyimpanan relasional dalam satu berkas lokal |
-| [OpenPDF](https://github.com/LibrePDF/OpenPDF) | 1.3.30 | Ekspor PDF riwayat transaksi |
-| [Spring Boot + Thymeleaf](https://spring.io/projects/spring-boot) | 3.3.5 | Modul `medicare-web` untuk pendaftaran pasien mandiri |
-| [Git / GitHub](https://github.com/razorcommit/Medicare) | — | Kontrol versi dan hosting proyek |
-
-Hanya dependensi yang dideklarasikan di `pom.xml` yang dicantumkan.
-
----
-
-<a id="arsitektur"></a>
-
-## Arsitektur
-
-```mermaid
-flowchart TB
-    subgraph UI["Lapisan UI - com.medicare.ui"]
-        A["LoginFrame, MainFrame, dan panel tiap peran"]
-        D["Tema, PanelKaca, LatarKaca, UiUtil"]
-        A --- D
-    end
-    subgraph SVC["Lapisan Service - com.medicare.service"]
-        B["KlinikService, AuthService, PendaftaranService, PemeriksaanService, ObatService, KasirService, FinanceService"]
-    end
-    subgraph DATA["Lapisan Data - com.medicare.db"]
-        C["PenyimpananData, DAO per tabel, KoneksiDatabase"]
-    end
-    DB[("SQLite - medicare.db")]
-    W["medicare-web (Spring Boot)"]
-    A --> B
-    B --> C
-    C --> DB
-    W --> DB
 ```
+# Paling mudah: pakai JAR siap jalan di akar paket ini
+java -jar medicore.jar
+# atau klik dua kali JALANKAN.bat (Windows) / ./jalankan.sh (Linux)
 
-| Lapisan | Tanggung jawab | Kelas utama |
-| --- | --- | --- |
-| Model | Entitas domain, enum, dan aturan biaya | `Orang`, `Pasien`, `PasienBPJS`, `PasienReguler`, `Dokter`, `Obat`, `Kunjungan`, `Pembayaran`, `Pengeluaran` |
-| Data | Koneksi dan migrasi skema, DAO per tabel, pintu penyimpanan | `KoneksiDatabase`, `PenyimpananData`, `ObatDAO`, `KunjunganDAO`, `TransaksiDAO`, `PengeluaranDAO` |
-| Service | Aturan bisnis, autentikasi, hitung tagihan dan laba rugi | `KlinikService` (pintu depan), `AuthService`, `KasirService`, `FinanceService` |
-| UI | Layar, form, tabel, dan grafik | `LoginFrame`, `MainFrame`, `ApotekPanel`, `KasirPanel`, `LaporanLabaRugiPanel` |
-| Desain | Warna, font, tombol, tab, tabel, efek kaca | `Tema`, `PanelKaca`, `LatarKaca`, `KolomPassword`, `KolomTanggal` |
-
-`Main` memasang tema lewat `Tema.install()`, memuat data dari SQLite, mengisi data awal bila kosong, lalu membuka `LoginFrame`. Setiap perubahan saat aplikasi berjalan ditulis lewat DAO tabelnya; setelah itu hanya salinan cadangan yang diperbarui (`simpanBerkas`), sehingga SQLite tidak ditulis dua kali.
-
----
-
-<a id="database"></a>
-
-## Database
-
-| Aspek | Detail |
-| --- | --- |
-| Nama database | `medicare.db` di folder kerja; lokasi bisa diganti dengan `-Dmedicore.db=/lokasi/medicare.db` |
-| Inisialisasi | `KoneksiDatabase` membuat tabel bila belum ada dan menambah kolom/tabel baru pada database lama tanpa menghapus data |
-| Pengaturan koneksi | `PRAGMA foreign_keys = ON` pada setiap koneksi |
-| Tabel | `poli`, `dokter`, `users`, `obat`, `riwayat_stok`, `pasien`, `kunjungan`, `pemeriksaan`, `resep_item`, `pembayaran`, `penggantian_dokter`, `pengeluaran`, `counters` |
-| Integritas | Tabel master `poli`, relasi kunjungan–pemeriksaan–pembayaran–stok, dan trigger referensial untuk database lama |
-| Migrasi | Berkas serialisasi versi lama hanya diimpor saat database kosong; berkas sumber disimpan sebagai arsip, tanpa fallback diam-diam |
-| Data awal | Akun demo, dokter, dan obat dibuat saat database belum berisi data |
-| Skema SQL | Tersedia di `database/medicare_sqlite.sql` |
-
-```mermaid
-erDiagram
-    POLI ||--o{ DOKTER : "bertugas di"
-    POLI ||--o{ KUNJUNGAN : "dituju"
-    DOKTER ||--o{ KUNJUNGAN : "menangani"
-    PASIEN ||--o{ KUNJUNGAN : "melakukan"
-    KUNJUNGAN ||--o| PEMERIKSAAN : "menghasilkan"
-    PEMERIKSAAN ||--o{ RESEP_ITEM : "berisi"
-    OBAT ||--o{ RESEP_ITEM : "dipakai"
-    OBAT ||--o{ RIWAYAT_STOK : "tercatat"
-    KUNJUNGAN ||--o| PEMBAYARAN : "dibayar"
-```
-
-Diagram menampilkan relasi utama alur kunjungan. Daftar tabel lengkap dan kolomnya ada di `database/medicare_sqlite.sql` dan `KoneksiDatabase`.
-
----
-
-<a id="instalasi"></a>
-
-## Instalasi
-
-### Prasyarat
-
-- JDK 17 atau lebih baru
-- Apache Maven (atau Maven bawaan NetBeans)
-- Lingkungan desktop grafis untuk UI Swing
-- Opsional: Apache NetBeans dengan dukungan Maven
-
-### Build dan jalankan
-
-```bash
-mvn compile exec:java
-```
-
-Atau membuat JAR lalu menjalankannya:
-
-```bash
+# Dari kode sumber dengan Maven (manifest menunjuk ../lib/ relatif dari target/)
 mvn clean package
 java -jar target/medicare-1.0-SNAPSHOT.jar
 ```
 
-### NetBeans
+Di Apache NetBeans: File > Open Project > pilih folder proyek > Run.
 
-1. Pilih **File > Open Project** lalu pilih folder yang berisi `pom.xml`.
-2. Biarkan NetBeans memuat proyek Maven dan dependensinya (jika ada error `lowagie` atau `sqlite`, klik kanan proyek lalu **Reload POM** dan **Clean and Build**).
-3. Jika perlu, atur platform Java ke JDK 17 di **Project Properties > Build > Compile**.
-4. Jalankan proyek dengan kelas utama `com.medicare.Main`.
+## Akun demo
+| Role     | Username | Password |
+|----------|----------|----------|
+| Admin    | admin    | admin123 |
+| Dokter   | budi (Anak), rina (Ibu Hamil), hendra (THT), dewi (Gigi), sari / andi (Umum) | dokter123 |
+| Apoteker | apoteker | apoteker123 |
+| Kasir    | kasir    | kasir123 |
+| Finance  | finance  | finance123 |
 
-Saat pertama dijalankan, aplikasi membuat `medicare.db` dan mengisi data awal. Untuk mengulang dari awal, tutup aplikasi lalu gunakan database kosong yang baru. Jalankan satu instance aplikasi saja pada satu waktu.
+## Role dan tab
+| Role | Tab |
+|------|-----|
+| Admin | Pendaftaran Pasien, Jadwal & Pengganti Dokter, Kelola Dokter |
+| Dokter | Pemeriksaan Pasien |
+| Apoteker | Resep Masuk, Stok Obat |
+| Kasir | Pembayaran, Riwayat Transaksi |
+| Finance | Laporan Laba Rugi, Riwayat Transaksi, Pengeluaran |
 
-### Akun demo
+Finance adalah role terpisah, bukan lagi tab di bawah Admin. Pemetaan tab ada di `view/MainFrame.java`.
 
-| Peran | Username | Password |
-| --- | --- | --- |
-| Admin | `admin` | `admin123` |
-| Dokter | `budi` (Anak), `rina` (Ibu Hamil), `hendra` (THT), `dewi` (Gigi), `sari` / `andi` (Umum) | `dokter123` |
-| Apoteker | `apoteker` | `apoteker123` |
-| Kasir | `kasir` | `kasir123` |
-| Finance | `finance` | `finance123` |
+## Alur utama
+1. **Admin**: input pasien (nama, alamat, no HP, NIK, keluhan) -> BPJS/Reguler -> pilih poli -> pilih dokter & jadwal
+   -> simpan -> sistem memberi No. Rekam Medis dan No. Antrean. Status: `MENUNGGU_PEMERIKSAAN`.
+   Dokter yang berhalangan hari ini tidak muncul di pilihan; dokter pengganti muncul.
+2. **Dokter**: lihat antrean poli yang menjadi tugasnya hari ini -> panggil pasien -> isi diagnosis dan catatan
+   -> tambah resep -> simpan. Status: `MENUNGGU_APOTEK`.
+3. **Apoteker**: lihat resep -> cek stok. Jika stok tidak cukup, tampil peringatan. Stok ditambah lewat tab
+   **Stok Obat**. Jika cukup, klik **Serahkan Obat**: stok berkurang, penyerahan dicatat, pasien pindah ke kasir.
+   Status: `MENUNGGU_PEMBAYARAN`. **Cetak Etiket** menampilkan etiket obat pasien.
+4. **Kasir**: pilih antrean -> rincian tagihan (jasa poli, obat, potongan BPJS) -> masukkan uang diterima
+   -> kembalian dihitung langsung -> **Bayar dan Cetak Struk**. Status: `SELESAI`.
+5. **Finance**: melihat laba rugi, seluruh transaksi, dan mencatat pengeluaran operasional.
 
-NIK untuk fitur lupa password: dokter `3301000000000001` s.d. `3301000000000006`, apoteker `3301000000000007`, kasir `3301000000000008`, finance `3301000000000009`. Akun demo hanya untuk pengembangan; ganti passwordnya sebelum dipakai di luar lingkungan lokal.
+## Stok Obat (apoteker)
+- Tampilan dua kolom: tabel **Stok Obat** (kiri) dan form **Data Obat** (kanan).
+- Tabel: `Nama obat`, `Satuan`, `Stok`, `Batas minimal`, `Harga`, `Status`, dengan pencarian langsung.
+- Setiap obat punya **batas minimal sendiri** (`Obat.batasMinimal`, bawaan `Obat.BATAS_MENIPIS` = 20).
+  Data awal memakai batas berbeda per obat, mis. Paracetamol 50, Amoxicillin 50, Antasida 15, Dekongestan 10.
+- Status: **Cukup** (di atas batas), **Menipis** (di bawah/sama dengan batas), **Habis** (stok 0).
+- Peringatan muncul saat apoteker login, sebagai spanduk di tab Resep Masuk/Stok Obat, dan setelah penyerahan
+  obat bila stok menjadi menipis.
+- **Obat Baru** mengosongkan form (kode `OB...` otomatis). **Hapus Obat** tetap tersedia meskipun tidak ada
+  di rancangan PDF, selama obat tidak sedang dipakai resep yang menunggu apotek.
 
----
+## Kasir dan riwayat
+- **Pembayaran**: kartu antrean di kiri, rincian tagihan dan form pembayaran di kanan. Input uang menerima
+  angka dengan/tanpa pemisah; kembalian dihitung langsung.
+- **Riwayat Transaksi**: pencarian nama/No. RM, filter tanggal, ringkasan transaksi hari ini, tabel transaksi,
+  dan tautan **Cetak ulang**.
+- **Void** tetap tersedia lewat klik kanan pada baris tabel -> **Batalkan transaksi (Void)**. Stok obat pada
+  resep transaksi yang dibatalkan otomatis dikembalikan.
 
-<a id="web-pasien"></a>
+## Finance
+- **Laporan Laba Rugi** (`LaporanLabaRugiPanel`): pemilih periode Mingguan/Bulanan/Tahunan, empat kartu KPI
+  (pemasukan, pengeluaran, laba bersih, transaksi selesai), grafik arus kas harian, ringkasan laba rugi per
+  kategori, dan **Ekspor PDF**.
+- **Riwayat Transaksi** (`FinanceRiwayatPanel`): seluruh transaksi kasir dengan pencarian, rentang tanggal,
+  ringkasan jumlah/total, tabel, dan ekspor PDF.
+- **Pengeluaran** (`PengeluaranPanel`): filter tanggal, total pengeluaran periode, tabel pengeluaran, dan form
+  catat pengeluaran (tanggal, kategori, keterangan, jumlah).
+- Pengeluaran disimpan di tabel SQLite `pengeluaran` melalui `Pengeluaran`/`KategoriPengeluaran` dan
+  `FinanceService`. Nilainya langsung mengurangi laba bersih di Laporan Laba Rugi.
+- Ekspor PDF memakai `view/EksporPdf.java`, penulis PDF minimal tanpa pustaka tambahan.
 
-## Web Pendaftaran Pasien
+## Kelola dokter dan jadwal
+- **Kelola Dokter**: tambah dokter baru beserta akun login (username dibuat otomatis dari nama, password awal
+  `dokter123`), ubah data, hapus dokter, dan tautan **Reset password akun dokter**.
+- Dokter tidak bisa dihapus bila masih ada pasien menunggu di poli itu dan tidak ada dokter lain yang bertugas.
+- **Jadwal & Pengganti Dokter**: pilih dokter yang berhalangan, pilih pengganti dari poli yang sama, tentukan
+  tanggal dan alasan. Pada tanggal itu dokter asal tidak muncul di pendaftaran dan pengganti mengambil antreannya.
+  Penggantian bisa dibatalkan.
 
-Folder `medicare-web` berisi aplikasi Spring Boot + Thymeleaf yang terpisah dari kode desktop. Pasien mendaftar sendiri dan data ditulis dalam satu transaksi ke SQLite yang sama dengan aplikasi desktop, sehingga langsung muncul di antrean admin dan dokter.
+## Lupa password & tampilkan password
+- Ikon mata pada kolom password (login, lupa password, tambah dokter, reset password dokter) untuk
+  menampilkan/menyembunyikan password. Komponennya `view/KolomPassword.java`.
+- **Lupa password** di halaman login untuk dokter, apoteker, dan kasir: isi username + NIK terdaftar, lalu buat
+  password baru (min. 6 karakter).
+- NIK apoteker demo `3301000000000007`, kasir `3301000000000008`, finance `3301000000000009`;
+  NIK dokter demo `3301000000000001` s.d. `...06`.
+- Setelah 5 kali gagal, username dikunci 5 menit. Akun Admin tidak memakai fitur ini.
+- Pesan gagal diseragamkan ("Username atau NIK tidak cocok") agar tidak membocorkan username yang ada.
 
-| Halaman | Fungsi |
-| --- | --- |
-| `/` | Beranda dengan antrean berjalan, langkah pendaftaran, dan daftar poli |
-| `/daftar` | Form pendaftaran, pencarian pasien lama, dan pilihan dokter |
-| `/jadwal` | Jadwal dokter per poli |
-| `/antrean` | Antrean langsung per poli dan cek posisi antrean |
-| `/sukses/{kode}` | Tiket berisi No. RM, No. antrean, dan kode tiket |
-| `/cek` | Cek status berdasarkan NIK atau kode tiket |
-| `/api/antrean` | Data ringkasan antrean per poli (JSON) untuk pembaruan otomatis |
-| `/api/pasien` | Pencarian pasien lama (NIK, No. RM, atau No. HP) untuk mengisi form otomatis |
-| `/health` | Memeriksa path database yang dipakai |
+## Harga obat & potongan BPJS
+- Tab Stok Obat dan resep menampilkan **harga asli** obat. Potongan dihitung di kasir.
+- Rincian kasir/struk: tarif layanan, tiap obat (harga asli), subtotal, potongan BPJS, lalu total tagihan.
+- Pasien reguler tidak mendapat baris potongan.
+- Besar potongan diatur di `PasienBPJS.PERSEN_DITANGGUNG` (sekarang 100 = seluruhnya ditanggung BPJS, tagihan Rp0).
 
-Jalankan dengan `run.bat` atau `mvn spring-boot:run` dari folder `medicare-web`, lalu buka <http://localhost:8080>. Secara bawaan web memakai `../medicare.db`; lokasinya bisa diganti lewat variabel lingkungan `MEDICARE_DB` atau `-Dmedicore.db=...`, dan path yang aktif terlihat di `/health`. Rincian ada di `medicare-web/README.md`.
+## Perbaikan visual
+- **Login terpusat**: blok logo dan kartu masuk disusun sebagai satu kelompok yang dipusatkan tepat di
+  tengah jendela (`FormLogin.buatIsiTengah`), logo beserta daftar fitur juga dipusatkan di kolomnya
+  masing-masing, dan tinggi kartu mengikuti isinya agar tidak terpotong.
+- **Scroll touchpad**: panel tab dibungkus `JScrollPane` dengan unit scroll 24 px. Tabel/daftar di dalam halaman
+  memakai `UiUtil.teruskanGulirDiUjung`/`teruskanRoda`, sehingga saat tabel mentok roda mouse melanjutkan
+  menggulir halaman. Halaman Apoteker bisa digulir halus tanpa harus menarik scrollbar.
+- **Tab aktif**: teks tab (termasuk pil biru) diukur dan dipusatkan memakai `getTabBounds` serta metrik font
+  bold 13.5f, jadi tidak lagi bergeser ke kiri/kanan.
+- **Login tanpa halo putih**: huruf seperti `d`, `e`, dan `a` tidak lagi memiliki inti/halo putih. Rendering
+  memakai grayscale text anti-aliasing (`awt.useSystemAAFontSettings=gasp`) yang dipasang global.
+- **Logo**: counter putih pada wordmark PNG dibuat transparan dengan memproses piksel near-white di `view/Logo.java`.
+  File asli tetap disimpan sebagai cadangan.
+- **Harga**: `KlinikService.rupiah` menampilkan rupiah tanpa sen, mis. `Rp 2.500`.
+- **Tabel**: kolom angka (tagihan/total/jumlah) rata kanan lewat `UiUtil.kanan`; status memakai lencana berwarna.
 
-> Sebelum web dipublikasikan: `/api/pasien` mengembalikan data pasien tanpa login sehingga perlu dibatasi, pasang HTTPS dan pembatasan percobaan, bersihkan daftar path `medicare.db.candidates` di `application.properties` (masih berisi lokasi di komputer pengembang), dan jangan unggah `medicare.db` yang berisi data pasien. Modul ini membaca berkas SQLite lokal sehingga tidak bisa dijalankan di hosting statis seperti Vercel.
+## Struktur paket
+Lapisan final mengikuti View, Service, DAO, dan Model:
+- `view` (26 file): FormLogin (tampilan login asli Medicare), FormKasir, MainFrame, panel per peran
+  (AdminPanel, DokterPanel, ApotekPanel, StokObatPanel, KasirPanel, RiwayatPanel,
+  JadwalDokterPanel, KelolaDokterPanel, LaporanLabaRugiPanel, FinanceRiwayatPanel,
+  PengeluaranPanel), serta helper Tema, UiUtil, EksporPdf, Logo, KolomPassword, KolomTanggal.
+- `service` (11 file): KlinikService sebagai pintu depan, AuthService, DokterService,
+  PendaftaranService, PemeriksaanService, ObatService, KasirService, FinanceService,
+  DataKlinik, DataAwalKlinik, KonteksKlinik.
+- `dao` (8 file): PenggunaDAO, PasienDAO, DokterDAO, ObatDAO, KunjunganDAO,
+  TransaksiDAO, RiwayatStokDAO, CounterDb.
+- `db` (6 file): KoneksiDB (tabel pengguna + akun bawaan), KoneksiDatabase (skema SQLite),
+  PenyimpananDatabase, PenyimpananData, Penyimpanan, DataAksesException.
+- `model` (23 file): Orang, Pasien, PasienBPJS/PasienReguler, Dokter, User, Pengguna, Role,
+  Poli, Obat, Kunjungan, Pemeriksaan, Resep, ItemResep, Pembayaran, Pengeluaran, dll.
+- `util` (1 file): PasswordUtil (hash PBKDF2 + salt).
+- Class diagram final ada di `docs/class-diagram.png` dan di PDF dokumentasi.
 
----
+## Login pengguna dan pembatasan peran
+- Gerbang masuk adalah `view/FormLogin.java` dengan tampilan login asli proyek
+  (logo Medicare, gradasi biru muda, kartu "Masuk", daftar akun demo); akun
+  admin/kasir diperiksa ke tabel `pengguna` lewat
+  `service/AuthService.loginPengguna()` dan `dao/PenggunaDAO.java`, sedangkan
+  akun demo lain (sari/dokter123, apoteker/apoteker123, finance/finance123)
+  diperiksa ke data aplikasi dan tetap bisa masuk sesuai perannya.
+- Akun bawaan ter-hash (dibuat `db/KoneksiDB.java`): `admin`/`admin123` dan `kasir`/`kasir123`.
+- `view/FormKasir.java`: tombol Hapus Transaksi, Kelola Pengguna, dan Cetak Laporan
+  hanya aktif untuk admin; untuk kasir tombol tersebut nonaktif. Ketiganya berfungsi:
+  Hapus Transaksi membatalkan (void) transaksi terpilih dengan konfirmasi dan
+  mengembalikan stok, Kelola Pengguna menampilkan/menambah/menghapus pengguna dari
+  tabel `pengguna`, Cetak Laporan mengekspor laporan transaksi ke PDF atau CSV.
 
-<a id="konsep-oop"></a>
+## Paket final lengkap
+Satu paket ini berisi semuanya: kode sumber (`src/`, `pom.xml`, `database/`),
+`medicore.jar` siap jalan (manifest Class-Path persis menunjuk nama file di `lib/`),
+folder `lib/` (sqlite-jdbc-3.45.1.0.jar, openpdf-1.3.30.jar, slf4j-api.jar),
+`medicare.db` bersih (13 tabel, akun pengguna admin/kasir ter-hash, tanpa data pasien;
+path relatif di folder yang sama), `JALANKAN.bat`, `jalankan.sh`, pengujian otomatis
+(`src/test/`, `uji.sh`, `uji.bat`), dan dokumentasi (`docs/Dokumentasi-MEDICORE.pdf`).
+Jalankan dengan klik dua kali `JALANKAN.bat` di Windows atau `java -jar medicore.jar`.
+Saat pertama dijalankan aplikasi mengisi data awal demo (dokter, obat, akun role)
+ke database bersih tersebut.
+
+## Pengujian otomatis
+`src/test/java/com/medicare/UjiOtomatis.java` membuktikan login admin/kasir, login
+akun demo sari/apoteker/finance, password salah ditolak, tambah/hapus pengguna,
+CRUD obat, daftar pasien, serah obat, transaksi, ekspor CSV/PDF, dan void
+mengembalikan stok (20 pemeriksaan). Jalankan `./uji.sh` (Linux), `uji.bat`
+(Windows), atau `mvn test` — kelas `UjiOtomatisTest` membungkus pemeriksaan yang
+sama untuk Maven Surefire. Perintah javac di skrip uji menyertakan
+`-encoding UTF-8` agar berkas berkarakter UTF-8 terkompilasi di Windows juga.
+Database uji terpisah, tidak menyentuh `medicare.db`.
+
+## Modul web pendaftaran pasien
+
+Repository juga mempertahankan modul terpisah `medicare-web/` (Spring Boot + Thymeleaf)
+untuk pendaftaran pasien mandiri. Jalankan dari folder tersebut dengan
+`mvn spring-boot:run`, lalu buka `http://localhost:8080`. Modul web menggunakan SQLite
+yang sama; panduan path database, endpoint, dan troubleshooting ada di
+[`medicare-web/README.md`](medicare-web/README.md). Jangan menaruh database berisi data
+pasien pada repository atau folder publik.
 
 ## Konsep OOP
+- Inheritance: `Pasien`/`Dokter` extends `Orang`; `PasienBPJS`/`PasienReguler` extends `Pasien`.
+- Polymorphism: `hitungBiaya()` - BPJS ditanggung (Rp0), Reguler bayar penuh.
+- Encapsulation: atribut private + getter/setter; perubahan status lewat service.
+- Abstract class: `Pasien`.
+- Enum: `Poli`, `Role`, `Kunjungan.Status`, `MetodeBayar`, `KategoriPengeluaran`.
 
-| Konsep | Implementasi dalam proyek |
-| --- | --- |
-| Encapsulation | Atribut `private` dengan getter/setter; perubahan status kunjungan hanya lewat service |
-| Inheritance | `Pasien` dan `Dokter` mewarisi `Orang`; `PasienBPJS` dan `PasienReguler` mewarisi `Pasien` |
-| Polymorphism | `hitungBiaya()` — pasien BPJS ditanggung (Rp 0 sesuai `PERSEN_DITANGGUNG`), pasien Reguler membayar penuh |
-| Abstraction | `Pasien` adalah kelas abstrak; panel tab mengimplementasikan `Refreshable` agar diperbarui seragam |
-| Enum | `Poli`, `Role`, `Kunjungan.Status`, `MetodeBayar`, `KategoriPengeluaran` |
+## Tema dan build
+- Seluruh gaya ada di `view/Tema.java` (warna, font, tombol, tab, tabel, form), dipasang sekali lewat
+  `Tema.install()` di `Main`.
+- Tombol: tinggi 38 px, sudut 10 px. Utama (biru) untuk aksi pokok; `Tema.sekunder(btn)` putih berbingkai;
+  `Tema.bahaya(btn)` bingkai merah untuk hapus/batal.
+- `mvn compile` dipakai sebagai pemeriksaan build. `target/classes` ikut diperbarui saat compile.
 
----
-
-<a id="keterbatasan"></a>
-
-## Keterbatasan
-
-- Prototype lokal: aplikasi desktop berjalan pada satu komputer tanpa sinkronisasi antarperangkat.
-- Belum ada pengujian otomatis (tidak ada folder `src/test`).
-- `medicare.db` tidak dienkripsi; data pasien (NIK, nomor HP) bergantung pada keamanan sistem berkas komputer.
-- Akun demo memakai password sederhana; ganti sebelum penggunaan nyata.
-- Efek kaca dibuat dengan lapisan transparan dan gradasi; Swing tidak menyediakan blur latar yang andal.
-- Belum ada installer; dibutuhkan JDK 17 dan lingkungan grafis untuk membangun dan menjalankan.
-- Modul web belum siap dipublikasikan tanpa pengamanan tambahan (lihat catatan di bagian web).
-- Belum ada berkas lisensi sehingga ketentuan pemakaian ulang belum ditentukan.
-
-### Rencana pengembangan
-
-- Pengujian unit untuk service dan DAO.
-- Enkripsi penyimpanan data dan pemisahan data demo dari data nyata.
-- Pembatasan akses pada endpoint `/api/pasien` di modul web.
-- Paket installer.
-
----
-
-<a id="informasi-proyek"></a>
-
-## Informasi Proyek
-
-| Item | Nilai |
-| --- | --- |
-| Repositori | [razorcommit/Medicare](https://github.com/razorcommit/Medicare) |
-| Bahasa utama | Java |
-| Cabang utama | `main` |
-| Lisensi | Belum ditentukan |
-| Skema database | `database/medicare_sqlite.sql` |
-| Modul web | `medicare-web/` |
-
----
-
-<div align="center">
-
-<p><strong>MEDICARE</strong> — Daftarkan. Periksa. Layani. Laporkan.</p>
-
-<p><a href="#top">Kembali ke atas ↑</a></p>
-
-</div>
+## Demo dan pengujian tampilan
+- `SeedDemo` (harness sementara) mengisi salinan database dengan 6 kunjungan dan 6 pengeluaran agar semua
+  halaman punya isi saat tangkapan layar. Seed dilewati bila data pengeluaran sudah ada.
+- `Capture` (harness sementara) membuka setiap role dan setiap tab, lalu menyimpan tangkapan layar pada
+  1400×840 dan 1100×640. Database demo dipakai lewat `-Dmedicore.db=<salinan>` sehingga database asli tidak berubah.

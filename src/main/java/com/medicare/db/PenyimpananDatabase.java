@@ -14,12 +14,15 @@ import java.util.*;
  */
 public class PenyimpananDatabase {
 
-    public boolean adaData() throws SQLException {
+    public boolean adaData() {
+        if (!KoneksiDatabase.isTersedia()) return false;
         KoneksiDatabase.inisialisasiSkema();
         try (Connection conn = KoneksiDatabase.getConnection();
              Statement st = conn.createStatement();
              ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM dokter")) {
             return rs.next() && rs.getInt(1) > 0;
+        } catch (SQLException e) {
+            return false;
         }
     }
 
@@ -178,7 +181,7 @@ public class PenyimpananDatabase {
 
             // 8. Muat Pembayaran
             try (Statement st = conn.createStatement();
-                 ResultSet rs = st.executeQuery("SELECT kunjungan_antrean, kode_transaksi, metode, tagihan, dibayar, waktu, status FROM pembayaran")) {
+                 ResultSet rs = st.executeQuery("SELECT kunjungan_antrean, kode_transaksi, metode, tagihan, dibayar, waktu FROM pembayaran")) {
                 while (rs.next()) {
                     String noAntrean = rs.getString("kunjungan_antrean");
                     Kunjungan k = kunjunganByAntrean.get(noAntrean);
@@ -194,8 +197,7 @@ public class PenyimpananDatabase {
                                 waktu = LocalDateTime.parse(waktuStr);
                             } catch (Exception ignored) {}
                         }
-                        Pembayaran bayar = new Pembayaran(kode, metode, tagihan, dibayar, waktu,
-                                rs.getString("status"));
+                        Pembayaran bayar = new Pembayaran(kode, metode, tagihan, dibayar, waktu);
                         k.setPembayaran(bayar);
                     }
                 }
@@ -256,7 +258,7 @@ public class PenyimpananDatabase {
                 // Simpan / update Users
                 try (PreparedStatement ps = conn.prepareStatement(
                         "INSERT INTO users (username, password_salt, password_hash, nama_tampil, role, dokter_nik, nik) VALUES (?, ?, ?, ?, ?, ?, ?) " +
-                        "ON CONFLICT(username) DO UPDATE SET password_salt=excluded.password_salt, password_hash=excluded.password_hash, nama_tampil=excluded.nama_tampil, role=excluded.role, dokter_nik=excluded.dokter_nik, nik=excluded.nik")) {
+                        "ON CONFLICT(username) DO UPDATE SET password_salt=excluded.password_salt, password_hash=excluded.password_hash, nama_tampil=excluded.nama_tampil, nik=excluded.nik")) {
                     for (User u : data.getDaftarUser()) {
                         ps.setString(1, u.getUsername());
                         ps.setString(2, u.getSalt());
@@ -269,13 +271,6 @@ public class PenyimpananDatabase {
                     }
                     ps.executeBatch();
                 }
-
-                // Upsert di atas tidak menghapus baris. Hapus akun & dokter yang sudah tidak ada
-                // di memori (mis. setelah admin menghapus dokter) agar tidak muncul lagi saat dibuka ulang.
-                hapusYangTidakAda(conn, "users", "username",
-                        data.getDaftarUser().stream().map(User::getUsername).toList());
-                hapusYangTidakAda(conn, "dokter", "nik",
-                        data.getDaftarDokter().stream().map(Dokter::getNik).toList());
 
                 // Simpan / update Obat
                 try (PreparedStatement ps = conn.prepareStatement(
@@ -353,8 +348,7 @@ public class PenyimpananDatabase {
                         try (PreparedStatement ps = conn.prepareStatement(
                                 "INSERT INTO pemeriksaan (kunjungan_antrean, tinggi_badan, berat_badan, tekanan_darah, alergi, riwayat_penyakit, diagnosis) " +
                                 "VALUES (?, ?, ?, ?, ?, ?, ?) " +
-                                "ON CONFLICT(kunjungan_antrean) DO UPDATE SET tinggi_badan=excluded.tinggi_badan, berat_badan=excluded.berat_badan, tekanan_darah=excluded.tekanan_darah, alergi=excluded.alergi, riwayat_penyakit=excluded.riwayat_penyakit, diagnosis=excluded.diagnosis",
-                                Statement.RETURN_GENERATED_KEYS)) {
+                                "ON CONFLICT(kunjungan_antrean) DO UPDATE SET tinggi_badan=excluded.tinggi_badan, berat_badan=excluded.berat_badan, tekanan_darah=excluded.tekanan_darah, alergi=excluded.alergi, riwayat_penyakit=excluded.riwayat_penyakit, diagnosis=excluded.diagnosis")) {
                             ps.setString(1, k.getNomorAntrean());
                             ps.setDouble(2, pem.getTinggiBadan());
                             ps.setDouble(3, pem.getBeratBadan());
@@ -363,12 +357,10 @@ public class PenyimpananDatabase {
                             ps.setString(6, pem.getRiwayatPenyakit());
                             ps.setString(7, pem.getDiagnosis());
                             ps.executeUpdate();
-                            try (ResultSet rs = ps.getGeneratedKeys()) {
-                                if (rs.next()) pId = rs.getInt(1);
-                            }
                         }
 
-                        if (pId == -1) {
+                        // Generated keys tidak andal pada upsert; ambil id pemeriksaan yang sebenarnya.
+                        {
                             try (PreparedStatement ps = conn.prepareStatement("SELECT id FROM pemeriksaan WHERE kunjungan_antrean = ?")) {
                                 ps.setString(1, k.getNomorAntrean());
                                 try (ResultSet rs = ps.executeQuery()) {
@@ -456,27 +448,6 @@ public class PenyimpananDatabase {
                 conn.rollback();
                 throw ex;
             }
-        }
-    }
-
-    /**
-     * Menghapus baris pada {@code tabel} yang nilai {@code kolom}-nya tidak ada di {@code nilai}.
-     * Dipakai agar penghapusan di memori benar-benar tersimpan (upsert saja tidak menghapus baris).
-     * Nama tabel/kolom berasal dari konstanta internal, bukan input pengguna.
-     */
-    private static void hapusYangTidakAda(Connection conn, String tabel, String kolom,
-                                          List<String> nilai) throws SQLException {
-        if (nilai.isEmpty()) {
-            try (Statement st = conn.createStatement()) {
-                st.executeUpdate("DELETE FROM " + tabel);
-            }
-            return;
-        }
-        String tanda = String.join(", ", Collections.nCopies(nilai.size(), "?"));
-        try (PreparedStatement ps = conn.prepareStatement(
-                "DELETE FROM " + tabel + " WHERE " + kolom + " NOT IN (" + tanda + ")")) {
-            for (int i = 0; i < nilai.size(); i++) ps.setString(i + 1, nilai.get(i));
-            ps.executeUpdate();
         }
     }
 }

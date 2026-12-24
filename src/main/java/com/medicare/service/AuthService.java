@@ -1,8 +1,9 @@
 package com.medicare.service;
 
-import com.medicare.db.DataAksesException;
-import com.medicare.db.UserDAO;
+import com.medicare.dao.PenggunaDAO;
+import com.medicare.model.Pengguna;
 import com.medicare.model.Role;
+import com.medicare.util.PasswordUtil;
 import com.medicare.model.User;
 
 import java.util.HashMap;
@@ -21,8 +22,30 @@ public class AuthService {
 
     private final KonteksKlinik konteks;
     private final DataKlinik data;
-    private final UserDAO userDAO = new UserDAO();
     private final Map<String, PercobaanReset> percobaanReset = new HashMap<>();
+
+    private final PenggunaDAO penggunaDAO = new PenggunaDAO();
+
+    /** Untuk login gerbang masuk berbasis tabel pengguna (admin/kasir). */
+    public AuthService() {
+        this.konteks = null;
+        this.data = null;
+    }
+
+    /**
+     * Memeriksa username dan password terhadap tabel pengguna.
+     * @return Pengguna yang berhasil login, atau null bila gagal.
+     */
+    public Pengguna loginPengguna(String username, String password) {
+        Pengguna p = penggunaDAO.cariByUsername(username);
+        if (p == null) return null;
+        return PasswordUtil.cocok(password, p.getSalt(), p.getPasswordHash()) ? p : null;
+    }
+
+    /** Apakah username terdaftar pada tabel pengguna (admin/kasir). */
+    public boolean adaPengguna(String username) {
+        return penggunaDAO.cariByUsername(username) != null;
+    }
 
     AuthService(KonteksKlinik konteks) {
         this.konteks = konteks;
@@ -62,29 +85,12 @@ public class AuthService {
         }
         validasiPassword(passwordBaru);
         u.setPassword(passwordBaru);
-        if (konteks.menggunakanDatabase()) {
-            try {
-                userDAO.simpan(u);
-            } catch (DataAksesException e) {
-                throw new IllegalStateException("Password baru gagal disimpan ke database. Silakan coba lagi.", e);
-            }
-        }
         percobaanReset.remove(username.toLowerCase());
-        konteks.simpanBerkas();
+        konteks.simpan();
     }
 
     static void validasiPassword(String password) {
         if (password == null || password.length() < MIN_PASSWORD)
             throw new IllegalArgumentException("Password minimal " + MIN_PASSWORD + " karakter.");
-    }
-
-    /** Menyimpan seluruh akun ke database; dipakai saat migrasi data lama melengkapi NIK akun demo. */
-    void simpanSemuaAkunKeDatabase() {
-        if (!konteks.menggunakanDatabase()) return;
-        try {
-            for (User u : data.daftarUser) userDAO.simpan(u);
-        } catch (DataAksesException e) {
-            throw new IllegalStateException("Akun demo gagal diperbarui di database.", e);
-        }
     }
 }
