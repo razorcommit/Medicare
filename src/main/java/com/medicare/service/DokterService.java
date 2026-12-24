@@ -1,5 +1,10 @@
 package com.medicare.service;
 
+import com.medicare.db.DataAksesException;
+import com.medicare.db.DokterDAO;
+import com.medicare.db.KunjunganDAO;
+import com.medicare.db.PenggantianDokterDAO;
+import com.medicare.db.UserDAO;
 import com.medicare.model.*;
 
 import java.time.LocalDate;
@@ -14,6 +19,10 @@ public class DokterService {
 
     private final KonteksKlinik konteks;
     private final DataKlinik data;
+    private final DokterDAO dokterDAO = new DokterDAO();
+    private final UserDAO userDAO = new UserDAO();
+    private final PenggantianDokterDAO penggantianDAO = new PenggantianDokterDAO();
+    private final KunjunganDAO kunjunganDAO = new KunjunganDAO();
 
     DokterService(KonteksKlinik konteks) {
         this.konteks = konteks;
@@ -73,6 +82,22 @@ public class DokterService {
         return null;
     }
 
+    /** Username login otomatis dari nama dokter: huruf/angka kecil, maksimal 24 karakter, dan unik. */
+    public String usernameOtomatis(String nama) {
+        String dasar = nama == null ? "" : nama.toLowerCase().replaceAll("[^a-z0-9]", "");
+        if (dasar.isBlank()) dasar = "dokter";
+        if (dasar.length() > 24) dasar = dasar.substring(0, 24);
+        String calon = dasar;
+        int n = 1;
+        while (usernameDipakai(calon)) calon = dasar + (++n);
+        return calon;
+    }
+
+    private boolean usernameDipakai(String username) {
+        for (User u : data.daftarUser) if (u.getUsername().equalsIgnoreCase(username)) return true;
+        return false;
+    }
+
     /** Menambah dokter baru sekaligus membuat akun login-nya (username & password ditentukan admin). */
     public Dokter tambahDokterBaru(String nama, String nik, String noHp, Poli poli, String jadwal,
                                    String username, String password) {
@@ -96,9 +121,17 @@ public class DokterService {
         AuthService.validasiPassword(password);
 
         Dokter d = new Dokter(nama, nik, noHp, poli, jadwal);
+        User akun = new User(username, password, nama, Role.DOKTER, d);
+        if (konteks.menggunakanDatabase()) {
+            try {
+                dokterDAO.tambah(d, akun);
+            } catch (DataAksesException e) {
+                throw new IllegalStateException("Dokter gagal disimpan ke database. Silakan coba lagi.", e);
+            }
+        }
         data.daftarDokter.add(d);
-        data.daftarUser.add(new User(username, password, nama, Role.DOKTER, d));
-        konteks.simpan();
+        data.daftarUser.add(akun);
+        konteks.simpanBerkas();
         return d;
     }
 
@@ -114,21 +147,49 @@ public class DokterService {
             throw new IllegalArgumentException("No. HP harus 8-15 digit angka.");
         if (poli == null) throw new IllegalArgumentException("Poli wajib dipilih.");
         if (jadwal.isEmpty()) throw new IllegalArgumentException("Jadwal praktik wajib diisi (mis. Senin-Jumat 08:00-12:00).");
+
+        String namaLama = dokter.getNama();
+        String hpLama = dokter.getNoHp();
+        Poli poliLama = dokter.getPoli();
+        String jadwalLama = dokter.getJadwal();
+        User akun = getAkunDokter(dokter);
+        String namaTampilLama = akun == null ? null : akun.getNamaTampil();
+
         dokter.setNama(nama);
         dokter.setNoHp(noHp);
         dokter.setPoli(poli);
         dokter.setJadwal(jadwal);
-        User akun = getAkunDokter(dokter);
         if (akun != null) akun.setNamaTampil(nama);
+
+        if (konteks.menggunakanDatabase()) {
+            try {
+                dokterDAO.ubah(dokter, akun);
+            } catch (DataAksesException e) {
+                dokter.setNama(namaLama);
+                dokter.setNoHp(hpLama);
+                dokter.setPoli(poliLama);
+                dokter.setJadwal(jadwalLama);
+                if (akun != null) akun.setNamaTampil(namaTampilLama);
+                throw new IllegalStateException("Perubahan dokter gagal disimpan ke database. Silakan coba lagi.", e);
+            }
+        }
         lepasPanggilanTidakValid();
-        konteks.simpan();
+        konteks.simpanBerkas();
     }
 
-    public void resetPasswordDokter(Dokter dokter, String passwordBaru) {        User u = getAkunDokter(dokter);
+    public void resetPasswordDokter(Dokter dokter, String passwordBaru) {
+        User u = getAkunDokter(dokter);
         if (u == null) throw new IllegalStateException("Akun untuk " + dokter.getNama() + " tidak ditemukan.");
         AuthService.validasiPassword(passwordBaru);
         u.setPassword(passwordBaru);
-        konteks.simpan();
+        if (konteks.menggunakanDatabase()) {
+            try {
+                userDAO.simpan(u);
+            } catch (DataAksesException e) {
+                throw new IllegalStateException("Password baru gagal disimpan ke database. Silakan coba lagi.", e);
+            }
+        }
+        konteks.simpanBerkas();
     }
 
     /** Menghapus dokter beserta akun loginnya. Riwayat kunjungan yang sudah ada tetap tersimpan. */
@@ -156,11 +217,18 @@ public class DokterService {
                         + "Tambahkan/atur dokter pengganti atau selesaikan antrean terlebih dahulu.");
         }
 
+        if (konteks.menggunakanDatabase()) {
+            try {
+                dokterDAO.hapus(dokter);
+            } catch (DataAksesException e) {
+                throw new IllegalStateException("Dokter gagal dihapus dari database. Silakan coba lagi.", e);
+            }
+        }
         data.daftarPenggantian.removeIf(p -> p.getDokterAsal() == dokter || p.getDokterPengganti() == dokter);
         data.daftarUser.removeIf(u -> u.getDokter() == dokter);
         data.daftarDokter.remove(dokter);
         lepasPanggilanTidakValid();
-        konteks.simpan();
+        konteks.simpanBerkas();
     }
 
     // ---------- Admin: penggantian dokter ----------
@@ -181,16 +249,31 @@ public class DokterService {
                         + " pada tanggal tersebut. Batalkan penggantian itu terlebih dahulu.");
 
         PenggantianDokter pg = new PenggantianDokter(asal, pengganti, tanggal, alasan == null ? "" : alasan.trim());
+        if (konteks.menggunakanDatabase()) {
+            try {
+                penggantianDAO.tambah(pg);
+            } catch (DataAksesException e) {
+                throw new IllegalStateException("Jadwal penggantian gagal disimpan ke database. Silakan coba lagi.", e);
+            }
+        }
         data.daftarPenggantian.add(pg);
         lepasPanggilanTidakValid();
-        konteks.simpan();
+        konteks.simpanBerkas();
         return pg;
     }
 
     public void batalkanPenggantian(PenggantianDokter pg) {
-        if (!data.daftarPenggantian.remove(pg)) throw new IllegalStateException("Data penggantian tidak ditemukan.");
+        if (!data.daftarPenggantian.contains(pg)) throw new IllegalStateException("Data penggantian tidak ditemukan.");
+        if (konteks.menggunakanDatabase()) {
+            try {
+                penggantianDAO.hapus(pg);
+            } catch (DataAksesException e) {
+                throw new IllegalStateException("Penggantian gagal dibatalkan di database. Silakan coba lagi.", e);
+            }
+        }
+        data.daftarPenggantian.remove(pg);
         lepasPanggilanTidakValid();
-        konteks.simpan();
+        konteks.simpanBerkas();
     }
 
     /** Pasien yang sudah dipanggil dokter yang tidak lagi bertugas di poli itu dikembalikan ke antrean. */
@@ -200,7 +283,16 @@ public class DokterService {
             Dokter pm = k.getDokterPemeriksa();
             if (k.getStatus() != Kunjungan.Status.MENUNGGU_PEMERIKSAAN || pm == null) continue;
             boolean valid = data.daftarDokter.contains(pm) && getPoliBertugas(pm, t).contains(k.getPoli());
-            if (!valid) k.batalPanggil();
+            if (!valid) {
+                k.batalPanggil();
+                if (konteks.menggunakanDatabase()) {
+                    try {
+                        kunjunganDAO.simpanPanggilan(k);
+                    } catch (DataAksesException e) {
+                        throw new IllegalStateException("Panggilan pasien gagal diperbarui di database.", e);
+                    }
+                }
+            }
         }
     }
 }

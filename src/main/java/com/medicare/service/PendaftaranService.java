@@ -1,12 +1,14 @@
 package com.medicare.service;
 
 import com.medicare.db.DataAksesException;
-import com.medicare.dao.DokterDAO;
-import com.medicare.dao.KunjunganDAO;
-import com.medicare.dao.PasienDAO;
-import com.medicare.dao.TransaksiDAO;
+import com.medicare.db.DokterDAO;
+import com.medicare.db.KunjunganDAO;
+import com.medicare.db.PasienDAO;
+import com.medicare.db.TransaksiDAO;
 import com.medicare.model.*;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -47,6 +49,16 @@ public class PendaftaranService {
     }
 
     // ---------- Ambil data ----------
+    /** Penanda perubahan data kunjungan di database; null bila database tidak aktif atau gagal dibaca. */
+    public String penandaPerubahan() {
+        if (!konteks.menggunakanDatabase()) return null;
+        try {
+            return kunjunganDAO.penandaPerubahan();
+        } catch (DataAksesException e) {
+            return null;
+        }
+    }
+
     public List<Kunjungan> getDaftarKunjungan() { return Collections.unmodifiableList(data.daftarKunjungan); }
 
     public List<Kunjungan> getKunjunganByStatus(Kunjungan.Status status) {
@@ -95,12 +107,14 @@ public class PendaftaranService {
             validasi(nama, nik, noHp, alamat, keluhan, bpjs, noBPJS, poli, dokter);
             data.counterRM++;
             String noRM = String.format("RM-%04d", data.counterRM);
-            int no = data.counterAntrean.merge(poli, 1, Integer::sum);
-            k = new Kunjungan(kodeAntrean(poli, no), buatPasien(noRM, nama, nik, noHp, alamat, keluhan, bpjs, noBPJS), dokter, poli);
+            LocalDate hari = LocalDate.now();
+            int no = nomorBerikutnyaDiMemori(poli, hari);
+            data.counterAntrean.put(poli, no);
+            k = new Kunjungan(kodeAntrean(poli, hari, no), buatPasien(noRM, nama, nik, noHp, alamat, keluhan, bpjs, noBPJS), dokter, poli);
         }
         data.daftarPasien.add(k.getPasien());
         data.daftarKunjungan.add(k);
-        konteks.simpan();
+        konteks.simpanBerkas();
         return k;
     }
 
@@ -131,8 +145,9 @@ public class PendaftaranService {
             int nomorRM = pasienDAO.ambilNomorRMBerikutnya();
             Pasien pasien = buatPasien(String.format("RM-%04d", nomorRM), nama, nik, noHp, alamat, keluhan, bpjs, noBpjs);
 
-            int nomorAntrean = kunjunganDAO.ambilNomorAntreanBerikutnya(poli);
-            Kunjungan kunjungan = new Kunjungan(kodeAntrean(poli, nomorAntrean), pasien, dokter, poli);
+            LocalDate hari = LocalDate.now();
+            int nomorAntrean = kunjunganDAO.ambilNomorAntreanBerikutnya(poli, hari);
+            Kunjungan kunjungan = new Kunjungan(kodeAntrean(poli, hari, nomorAntrean), pasien, dokter, poli);
 
             kunjunganDAO.simpanPendaftaran(kunjungan);
             return new Hasil(kunjungan, nomorRM, nomorAntrean);
@@ -153,8 +168,36 @@ public class PendaftaranService {
                 : new PasienReguler(noRM, nama, nik, noHp, alamat, keluhan);
     }
 
-    private static String kodeAntrean(Poli poli, int nomor) {
-        return String.format("%s-%03d", poli.name().substring(0, 1), nomor);
+    private static final DateTimeFormatter FORMAT_TANGGAL_ANTREAN = DateTimeFormatter.ofPattern("yyMMdd");
+
+    /** Awalan kode antrean satu poli pada satu hari, mis. "U-261214-". */
+    private static String awalanAntrean(Poli poli, LocalDate hari) {
+        return poli.name().substring(0, 1) + "-" + hari.format(FORMAT_TANGGAL_ANTREAN) + "-";
+    }
+
+    /**
+     * Kode antrean: huruf poli, tanggal, nomor urut hari itu (mis. U-261214-001).
+     * Nomor mulai dari 001 lagi setiap hari; tanggal membuat kode tetap unik di database.
+     * Format ini harus sama dengan yang dipakai modul web.
+     */
+    private static String kodeAntrean(Poli poli, LocalDate hari, int nomor) {
+        return awalanAntrean(poli, hari) + String.format("%03d", nomor);
+    }
+
+    /** Hanya dipakai saat database tidak aktif: nomor terbesar hari ini di memori + 1. */
+    private int nomorBerikutnyaDiMemori(Poli poli, LocalDate hari) {
+        String awalan = awalanAntrean(poli, hari);
+        int terbesar = 0;
+        for (Kunjungan k : data.daftarKunjungan) {
+            String kode = k.getNomorAntrean();
+            if (kode == null || !kode.startsWith(awalan)) continue;
+            try {
+                terbesar = Math.max(terbesar, Integer.parseInt(kode.substring(awalan.length())));
+            } catch (NumberFormatException ignored) {
+                // kode lama / format lain: abaikan
+            }
+        }
+        return terbesar + 1;
     }
 
     private static boolean kosong(String s) { return s == null || s.trim().isEmpty(); }
