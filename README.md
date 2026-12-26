@@ -48,12 +48,14 @@
 3. [Tampilan Aplikasi](#tampilan-aplikasi)
 4. [Teknologi](#teknologi)
 5. [Arsitektur](#arsitektur)
-6. [Database](#database)
-7. [Instalasi](#instalasi)
-8. [Web Pendaftaran Pasien](#web-pasien)
-9. [Konsep OOP](#konsep-oop)
-10. [Keterbatasan](#keterbatasan)
-11. [Informasi Proyek](#informasi-proyek)
+6. [Class Diagram](#class-diagram)
+7. [Database](#database)
+8. [Instalasi](#instalasi)
+9. [Panduan Pengguna](#panduan-pengguna)
+10. [Web Pendaftaran Pasien](#web-pasien)
+11. [Konsep OOP](#konsep-oop)
+12. [Keterbatasan](#keterbatasan)
+13. [Informasi Proyek](#informasi-proyek)
 
 ---
 
@@ -148,7 +150,7 @@ Antarmuka ditulis dengan Java Swing murni memakai tema kaca satu warna biru. Tek
 
 Seluruh layar memakai satu warna biru dengan efek kaca: latar gradasi, panel transparan bersudut membulat, tabel menyatu dengan latar, dan tab aktif berbentuk pil biru yang berada tepat di tengah.
 
-> Tangkapan layar di bawah dibuat dari tampilan aplikasi dengan data demo. Ganti dengan tangkapan layar terbaru dari mesin Anda bila tampilan berubah.
+> Tangkapan layar di bawah dibuat dari aplikasi dengan data demo pada database terpisah.
 
 <table>
   <tr>
@@ -282,6 +284,309 @@ flowchart TB
 
 ---
 
+<a id="class-diagram"></a>
+
+## Class Diagram
+
+Class diagram UML di bawah dibagi dua bagian: model domain (relasi antarobjek bisnis) dan lapisan service, DAO, serta UI. Sumber kebenaran tetap kode di `src/main/java/com/medicare`.
+
+### Model domain
+
+```mermaid
+classDiagram
+    direction TB
+
+    class Orang {
+        -String nama
+        -String nik
+        -String noHp
+    }
+    class Pasien {
+        <<abstract>>
+        -String noRekamMedis
+        -String alamat
+        -String keluhan
+        +hitungBiaya(total) double
+        +getJenisPasien() String
+    }
+    class PasienBPJS {
+        +double PERSEN_DITANGGUNG$
+        -String noBPJS
+        +hitungBiaya(total) double
+    }
+    class PasienReguler {
+        +hitungBiaya(total) double
+    }
+    class Dokter {
+        -Poli poli
+        -String jadwal
+    }
+    class Poli {
+        <<enumeration>>
+        -String label
+        -double tarif
+    }
+    class User {
+        -String username
+        -String salt
+        -String hash
+        -String namaTampil
+        -String nik
+    }
+    class Role {
+        <<enumeration>>
+        ADMIN
+        DOKTER
+        APOTEKER
+        KASIR
+        FINANCE
+    }
+    class Kunjungan {
+        -String nomorAntrean
+        -LocalDateTime waktuDaftar
+        -Status status
+        -boolean dipanggil
+        -String diserahkanOleh
+        +getDokterPelayan() Dokter
+    }
+    class StatusKunjungan {
+        <<enumeration>>
+        MENUNGGU_PEMERIKSAAN
+        MENUNGGU_APOTEK
+        MENUNGGU_PEMBAYARAN
+        SELESAI
+        BATAL
+    }
+    class Pemeriksaan {
+        -double tinggiBadan
+        -double beratBadan
+        -String tekananDarah
+        -String alergi
+        -String riwayatPenyakit
+        -String diagnosis
+    }
+    class Resep {
+        -List~ItemResep~ items
+        +getTotalHarga() double
+    }
+    class ItemResep {
+        -int jumlah
+        -String aturanPakai
+        +getSubtotal() double
+    }
+    class Obat {
+        -String kode
+        -String nama
+        -String satuan
+        -double harga
+        -int stok
+        -int batasMinimal
+    }
+    class RiwayatStok {
+        -String obatKode
+        -Jenis jenis
+        -int jumlah
+        -int stokSesudah
+        -LocalDateTime waktu
+    }
+    class Pembayaran {
+        -String kodeTransaksi
+        -double tagihan
+        -double dibayar
+        -LocalDateTime waktu
+        -String status
+        +getKembalian() double
+    }
+    class MetodeBayar {
+        <<enumeration>>
+        CASH
+        TRANSFER
+    }
+    class Pengeluaran {
+        -String id
+        -LocalDate tanggal
+        -String keterangan
+        -double jumlah
+    }
+    class KategoriPengeluaran {
+        <<enumeration>>
+        PEMBELIAN_OBAT
+        GAJI
+        OPERASIONAL
+        LAINNYA
+    }
+    class PenggantianDokter {
+        -LocalDate tanggal
+        -String alasan
+    }
+
+    Orang <|-- Dokter
+    Orang <|-- Pasien
+    Pasien <|-- PasienBPJS
+    Pasien <|-- PasienReguler
+    Dokter --> "1" Poli : poli
+    User --> "1" Role : role
+    User "0..1" --> "0..1" Dokter : akun dokter
+    Kunjungan --> "1" Pasien : pasien
+    Kunjungan --> "1" Dokter : dokter tujuan
+    Kunjungan --> "0..1" Dokter : dokter pemeriksa
+    Kunjungan --> "1" Poli : poli
+    Kunjungan --> "1" StatusKunjungan : status
+    Kunjungan "1" *-- "0..1" Pemeriksaan : pemeriksaan
+    Kunjungan "1" *-- "0..1" Pembayaran : pembayaran
+    Pemeriksaan "1" *-- "1" Resep : resep
+    Resep "1" o-- "0..*" ItemResep : items
+    ItemResep "0..*" --> "1" Obat : obat
+    Pembayaran --> "1" MetodeBayar : metode
+    Pengeluaran --> "1" KategoriPengeluaran : kategori
+    PenggantianDokter --> "1" Dokter : dokter asal
+    PenggantianDokter --> "1" Dokter : dokter pengganti
+    RiwayatStok ..> Obat : obatKode
+```
+
+### Service, DAO, dan UI
+
+```mermaid
+classDiagram
+    direction TB
+
+    class LoginFrame
+    class MainFrame
+    class AdminPanel
+    class JadwalDokterPanel
+    class KelolaDokterPanel
+    class DokterPanel
+    class ApotekPanel
+    class StokObatPanel
+    class KasirPanel
+    class RiwayatPanel
+    class FinanceRiwayatPanel
+    class LaporanLabaRugiPanel
+    class PengeluaranPanel
+    class KlinikService {
+        -PenyimpananData penyimpanan
+        -KonteksKlinik konteks
+        +login(username, password) User
+        +muatUlang() boolean
+    }
+    class AuthService
+    class DokterService
+    class PendaftaranService
+    class PemeriksaanService
+    class ObatService
+    class KasirService
+    class FinanceService
+    class KonteksKlinik {
+        -DataKlinik data
+        -PenyimpananData penyimpanan
+    }
+    class DataKlinik {
+        -List~User~ daftarUser
+        -List~Dokter~ daftarDokter
+        -List~Obat~ daftarObat
+        -List~Pasien~ daftarPasien
+        -List~Kunjungan~ daftarKunjungan
+        -List~PenggantianDokter~ daftarPenggantian
+        -List~Pengeluaran~ daftarPengeluaran
+    }
+    class PenyimpananData {
+        -PenyimpananDatabase db
+        -Penyimpanan file
+        +muat() DataKlinik
+        +simpan(data)
+        +simpanBerkas(data)
+    }
+    class PenyimpananDatabase
+    class Penyimpanan
+    class KoneksiDatabase {
+        <<utility>>
+        +getConnection() Connection
+    }
+    class UserDAO
+    class DokterDAO
+    class PenggantianDokterDAO
+    class KunjunganDAO
+    class PasienDAO
+    class TransaksiDAO
+    class PemeriksaanDAO
+    class ObatDAO
+    class RiwayatStokDAO
+    class PengeluaranDAO
+
+    LoginFrame ..> KlinikService : login
+    MainFrame --> KlinikService : memakai
+    MainFrame o-- AdminPanel
+    MainFrame o-- JadwalDokterPanel
+    MainFrame o-- KelolaDokterPanel
+    MainFrame o-- DokterPanel
+    MainFrame o-- ApotekPanel
+    MainFrame o-- StokObatPanel
+    MainFrame o-- KasirPanel
+    MainFrame o-- RiwayatPanel
+    MainFrame o-- FinanceRiwayatPanel
+    MainFrame o-- LaporanLabaRugiPanel
+    MainFrame o-- PengeluaranPanel
+    AdminPanel ..> KlinikService
+    JadwalDokterPanel ..> KlinikService
+    KelolaDokterPanel ..> KlinikService
+    DokterPanel ..> KlinikService
+    ApotekPanel ..> KlinikService
+    StokObatPanel ..> KlinikService
+    KasirPanel ..> KlinikService
+    RiwayatPanel ..> KlinikService
+    FinanceRiwayatPanel ..> KlinikService
+    LaporanLabaRugiPanel ..> KlinikService
+    PengeluaranPanel ..> KlinikService
+    KlinikService *-- AuthService
+    KlinikService *-- DokterService
+    KlinikService *-- PendaftaranService
+    KlinikService *-- PemeriksaanService
+    KlinikService *-- ObatService
+    KlinikService *-- KasirService
+    KlinikService *-- FinanceService
+    KlinikService *-- PenyimpananData
+    KlinikService *-- KonteksKlinik
+    KonteksKlinik --> DataKlinik : data bersama
+    PemeriksaanService --> DokterService : jadwal dokter
+    AuthService ..> UserDAO
+    DokterService ..> DokterDAO
+    DokterService ..> UserDAO
+    DokterService ..> PenggantianDokterDAO
+    DokterService ..> KunjunganDAO
+    PendaftaranService ..> PasienDAO
+    PendaftaranService ..> KunjunganDAO
+    PendaftaranService ..> DokterDAO
+    PendaftaranService ..> TransaksiDAO
+    PemeriksaanService ..> PemeriksaanDAO
+    ObatService ..> ObatDAO
+    ObatService ..> RiwayatStokDAO
+    ObatService ..> TransaksiDAO
+    KasirService ..> TransaksiDAO
+    FinanceService ..> PengeluaranDAO
+    PenyimpananData *-- PenyimpananDatabase
+    PenyimpananData *-- Penyimpanan
+    PenyimpananDatabase ..> KoneksiDatabase : baca/migrasi
+    UserDAO ..> KoneksiDatabase : SQL
+    DokterDAO ..> KoneksiDatabase : SQL
+    PenggantianDokterDAO ..> KoneksiDatabase : SQL
+    KunjunganDAO ..> KoneksiDatabase : SQL
+    PasienDAO ..> KoneksiDatabase : SQL
+    TransaksiDAO ..> KoneksiDatabase : SQL
+    PemeriksaanDAO ..> KoneksiDatabase : SQL
+    ObatDAO ..> KoneksiDatabase : SQL
+    RiwayatStokDAO ..> KoneksiDatabase : SQL
+    PengeluaranDAO ..> KoneksiDatabase : SQL
+```
+
+Keterangan:
+
+- `KlinikService` adalah pintu depan (facade) yang dipegang UI; ia merakit `AuthService`, `DokterService`, `PendaftaranService`, `PemeriksaanService`, `ObatService`, `KasirService`, dan `FinanceService`, lalu meneruskan panggilan tanpa berisi aturan bisnis. Semua service memakai `KonteksKlinik` yang sama untuk mengakses `DataKlinik` di memori dan menyimpan.
+- Perubahan ditulis ke SQLite lewat DAO masing-masing (`UserDAO`, `KunjunganDAO`, `TransaksiDAO`, dst.); setelah itu hanya berkas cadangan yang diperbarui lewat `PenyimpananData.simpanBerkas`, sehingga SQLite tidak ditulis dua kali.
+- `PenyimpananDatabase` menangani muat penuh, migrasi skema, dan data awal; `KoneksiDatabase` menjadi satu-satunya pembuka koneksi SQLite (`PRAGMA foreign_keys = ON`).
+- `StatusKunjungan` pada diagram model adalah enum bersarang `Kunjungan.Status`; `RiwayatStok.Jenis` juga enum bersarang (`STOK_AWAL`, `TAMBAH`, `KELUAR`, `RETUR`).
+
+---
+
 <a id="database"></a>
 
 ## Database
@@ -327,16 +632,37 @@ Diagram menampilkan relasi utama alur kunjungan. Daftar tabel lengkap dan kolomn
 
 ### Build dan jalankan
 
+Jalankan langsung dari folder proyek:
+
 ```bash
 mvn compile exec:java
 ```
 
-Atau membuat JAR lalu menjalankannya:
+Atau buka proyek di NetBeans lalu klik **Run** (lihat bagian NetBeans di bawah).
+
+### Paket distribusi (`dist/`)
+
+`mvn package` (atau `mvn package -DskipTests` untuk melewati tes) menghasilkan JAR di `target/` sekaligus paket siap jalan di folder `dist/`:
+
+| Berkas | Isi |
+| --- | --- |
+| `dist/medicare-1.0-SNAPSHOT.jar` | Kelas aplikasi + manifest `Main-Class: com.medicare.Main` dan `Class-Path: lib/...` |
+| `dist/lib/` | Dependensi runtime: `sqlite-jdbc-3.45.1.0.jar`, `openpdf-1.3.30.jar`, `slf4j-api-1.7.36.jar`, `jsr305-3.0.2.jar` |
+| `dist/jalankan.bat` | Peluncur Windows: memeriksa ketersediaan Java lalu menjalankan JAR |
+
+Jalankan dari folder proyek:
+
+```bat
+dist\jalankan.bat
+```
+
+atau langsung dengan Java:
 
 ```bash
-mvn clean package
-java -jar target/medicare-1.0-SNAPSHOT.jar
+java -jar dist/medicare-1.0-SNAPSHOT.jar
 ```
+
+Paket tetap membutuhkan JDK/JRE 17 atau lebih baru. Melalui `jalankan.bat`, folder kerja menjadi `dist/` sehingga `medicare.db` dibuat di sana saat pertama dijalankan; untuk memakai database di folder lain, jalankan misalnya `java -Dmedicore.db=..\medicare.db -jar dist\medicare-1.0-SNAPSHOT.jar` dari folder `dist`. Build ulang paket kapan saja dengan `mvn package`.
 
 ### NetBeans
 
@@ -361,6 +687,118 @@ NIK untuk fitur lupa password: dokter `3301000000000001` s.d. `3301000000000006`
 
 ---
 
+<a id="panduan-pengguna"></a>
+
+## Panduan Pengguna
+
+Panduan singkat pemakaian aplikasi desktop dan web. Nama tombol ditulis **tebal** sesuai yang tampil di layar; daftar akun demo ada di [Akun demo](#akun-demo).
+
+### 1. Masuk, keluar, dan lupa password
+
+1. Jalankan aplikasi desktop, lalu isi **Username** dan **Password** di jendela login dan klik **Login** (atau tekan Enter). Tab yang tampil menyesuaikan peran akun; lihat tabel peran di [Akun dan peran](#akun-dan-peran).
+2. Tombol **Logout** di kanan atas mengakhiri sesi dan kembali ke jendela login. Tombol **Muat Ulang** memuat ulang data dari SQLite tanpa menutup aplikasi.
+3. Dokter, apoteker, dan kasir yang lupa password klik **Lupa password?**, lalu isi **Username**, **NIK (16 digit)**, **Password baru (min. 6 karakter)**, dan **Ulangi password baru**; klik **Simpan Password Baru**. Password baru langsung dipakai pada login berikutnya.
+4. Setelah 5 kali salah password, login dikunci sementara selama 5 menit.
+
+### 2. Admin
+
+**Pendaftaran Pasien**
+
+1. Isi **Nama**, **Alamat**, **No. HP**, **NIK**, dan **Keluhan**. Pilih **Jenis Pembayaran**: `Reguler` atau `BPJS` (kolom **No. BPJS** aktif dan wajib 13 digit bila memilih BPJS).
+2. Pilih **Poli**, lalu **Dokter & Jadwal**. Klik **Simpan Pendaftaran**; sistem memberi No. RM dan No. Antrean, dan pasien masuk antrean dengan status Menunggu Pemeriksaan.
+3. **Reset** mengosongkan form. Kotak **Cari nama pasien** menyaring tabel **Data Pendaftaran & Antrean**; tabel memeriksa data baru tiap 5 detik (termasuk pendaftaran dari web) dan **Muat Ulang** memuatnya seketika.
+
+**Jadwal & Pengganti Dokter**
+
+1. Pilih dokter pada tabel di kiri, lalu tentukan **Tanggal**, **Pengganti** (dari poli yang sama), dan **Alasan**; klik **Simpan Pengganti**.
+2. Dokter yang berhalangan tidak muncul di pilihan pendaftaran pada tanggal itu dan pasien diarahkan ke dokter pengganti.
+3. Untuk membatalkan, pilih penggantian yang masih aktif lalu klik **Batalkan Pengganti Dokter** dan setujui konfirmasi.
+
+**Kelola Dokter**
+
+1. Isi **Nama**, **NIK**, **No. HP**, **Poli**, dan **Jadwal**, lalu klik **Tambah** untuk dokter baru. Akun login dokter dibuat otomatis dengan password awal `dokter123`.
+2. Pilih baris tabel lalu klik **Ubah** untuk mengubah data, atau **Reset password akun dokter** untuk memberi password baru (min. 6 karakter).
+3. **Hapus** menolak penghapusan bila dokter masih menangani pasien menunggu dan tidak ada dokter lain yang bertugas di poli tersebut.
+
+### 3. Dokter
+
+**Pemeriksaan Pasien**
+
+1. Pilih pasien pada tabel **Antrean Pemeriksaan** di kiri; pasien otomatis ditandai dipanggil dan form terisi data kunjungan. (Dokter yang sedang berhalangan hari ini tidak dapat memeriksa.)
+2. Isi **Tinggi badan (cm)**, **Berat badan (kg)**, **Tekanan darah (mmHg)**, **Alergi obat**, **Riwayat penyakit**, **Diagnosa**, dan **Catatan pemeriksaan**.
+3. Klik **Tambah Obat** untuk menambah baris resep: pilih **Obat**, isi **Jumlah** dan **Aturan pakai**. Baris yang salah dihapus dengan **Hapus**.
+4. Klik **Simpan dan Kirim ke Apotek**. Status kunjungan berubah menjadi Menunggu Apotek dan resep muncul di apoteker. **Kosongkan** membersihkan form tanpa menyimpan.
+
+### 4. Apoteker
+
+**Resep Masuk**
+
+1. Pilih satu resep pada tabel di kiri; panel kanan menampilkan pasien, alergi, daftar obat, aturan pakai, dan sisa stok.
+2. Klik **Cetak Etiket** untuk menampilkan etiket obat pasien.
+3. Klik **Serahkan Obat** untuk mengurangi stok dan memindahkan pasien ke antrean pembayaran kasir.
+
+**Stok Obat**
+
+1. Ketik nama obat di **Cari nama obat** untuk menyaring tabel; pilih baris untuk mengisi form **Data Obat**.
+2. Ubah **Nama obat**, **Satuan**, **Batas minimal**, dan **Harga**, isi **Jumlah masuk** bila menambah stok, lalu klik **Simpan Stok**.
+3. Klik **Obat Baru** untuk mengosongkan form dan mendaftarkan obat baru (kode `OB...` dibuat otomatis). **Hapus Obat** menghapus obat terpilih setelah konfirmasi.
+4. Kolom **Status** menandai **Cukup / Menipis / Habis** sesuai batas minimal; saat apoteker login, obat menipis ditampilkan dalam peringatan.
+
+### 5. Kasir
+
+**Pembayaran**
+
+1. Pilih pasien pada tabel **Antrean Pembayaran** di kiri.
+2. Periksa **Rincian Tagihan** (tarif jasa poli, obat, potongan BPJS, total). Pilih **Metode pembayaran** (`Cash` atau `Transfer`), isi **Uang diterima** (boleh angka biasa atau berformat, mis. `25000` atau `Rp 25.000`); **Kembalian** dihitung langsung.
+3. Klik **Bayar dan Cetak Struk** untuk menyimpan pembayaran, menandai kunjungan Selesai, dan menampilkan struk. **Batal** mengosongkan isian pembayaran.
+
+**Riwayat Transaksi**
+
+1. Cari lewat kotak **Cari nama atau No. RM**, atur **Dari** dan **Sampai**, lalu klik **Filter**; **Reset** mengosongkan pencarian dan filter.
+2. Klik **Cetak ulang** untuk mencetak struk transaksi terpilih. Klik kanan baris untuk membatalkan transaksi (Void): pilih **Retur obat / pasien batal** (stok resep dikembalikan) atau **Koreksi pembayaran** (pasien kembali ke antrean pembayaran), lalu isi alasan pada dialog konfirmasi.
+3. **Ekspor CSV** dan **Ekspor PDF** menyimpan daftar riwayat yang sedang tampil ke berkas pilihan Anda.
+
+### 6. Finance
+
+**Laporan Laba Rugi**
+
+1. Pilih segmen periode **Mingguan**, **Bulanan**, **Tahunan**, atau **Bandingkan** (perbandingan dua bulan), atur tanggal acuan, lalu klik **Tampilkan**.
+2. Ringkasan menampilkan kartu KPI, **Arus Kas Harian**, dan **Ringkasan Laba Rugi** (pemasukan jasa poli, penjualan obat, pengeluaran, laba bersih).
+3. Klik **Ekspor PDF** untuk menyimpan laporan periode yang sedang tampil.
+
+**Riwayat Transaksi** (Finance)
+
+1. Pilih rentang **Awal** dan **Sekarang** atau ketik kata kunci nama/No. RM/kasir untuk menyaring tabel **Semua Transaksi**.
+2. Ringkasan **Jumlah transaksi** dan **Total pemasukan** tampil di atas tabel; klik **Ekspor PDF** untuk menyimpan riwayat ke berkas PDF.
+
+**Pengeluaran**
+
+1. Isi **Tanggal**, **Kategori** (`Pembelian obat`, `Gaji tenaga medis`, `Operasional`, `Lainnya`), **Keterangan**, dan **Jumlah (Rp)**, lalu klik **Simpan Pengeluaran**.
+2. Pengeluaran yang tercatat langsung mengurangi laba bersih pada laporan laba rugi periode yang memuat tanggalnya. **Kosongkan** membersihkan form.
+
+### 7. Pasien (web)
+
+1. Jalankan modul web (lihat [Web Pendaftaran Pasien](#web-pasien)), lalu buka <http://localhost:8080>.
+2. Di beranda, klik **Daftar Sekarang**. Untuk pasien lama, isi salah satu dari **NIK**, **No. Rekam Medis**, atau **No. HP** di panel **Pasien Lama** lalu klik **Cari Data Saya**; data diri terisi otomatis dan cukup lengkapi keluhan. Untuk pasien baru, isi **Nama Lengkap**, **Jenis Pasien** (Reguler/BPJS; **No. Kartu BPJS** wajib 13 digit bila BPJS), **No. HP**, **NIK** (16 digit), **Alamat**, **Keluhan**, **Poli**, dan **Dokter**.
+3. Klik **Daftar Sekarang** untuk mengirim pendaftaran. Halaman tiket menampilkan nomor antrean, No. RM, dan **Kode Tiket** (`ONL-...`); klik **Cetak / Simpan PDF** untuk menyimpannya, atau **Lihat Antrean** / **Daftar Lagi**.
+4. Halaman **Jadwal Dokter** menampilkan jadwal terbaru per poli; saring dengan chip **Semua** atau nama poli.
+5. Halaman **Live Antrean** menampilkan nomor yang sedang dilayani/berikutnya per poli dan diperbarui otomatis tiap 10 detik. Untuk mengecek posisi sendiri, masukkan nomor antrean atau NIK lalu klik **Cari**.
+6. Halaman **Cek Status** mencari berdasarkan NIK atau kode tiket; status kunjungan (mis. Menunggu Pemeriksaan, Selesai) tampil di tabel.
+7. Pendaftaran dari web langsung masuk ke SQLite yang sama: admin melihatnya di tab **Pendaftaran Pasien** (otomatis atau via **Muat Ulang**), dan pasien cukup menunjukkan nomor antrean atau kode tiket saat datang ke klinik.
+
+### 8. Aturan input yang perlu diingat
+
+| Isian | Aturan |
+| --- | --- |
+| NIK | 16 digit angka |
+| No. HP | 8–15 digit angka (opsional di form pendaftaran) |
+| No. BPJS | 13 digit angka, wajib untuk pasien BPJS |
+| Password | Minimal 6 karakter |
+| Uang / nominal | Angka boleh dengan pemisah ribuan atau awalan `Rp`, mis. `Rp 25.000`; tidak boleh negatif |
+| Stok & jumlah obat | Bilangan bulat positif; tambah stok `0` ditolak |
+
+---
+
 <a id="web-pasien"></a>
 
 ## Web Pendaftaran Pasien
@@ -381,7 +819,7 @@ Folder `medicare-web` berisi aplikasi Spring Boot + Thymeleaf yang terpisah dari
 
 Jalankan dengan `run.bat` atau `mvn spring-boot:run` dari folder `medicare-web`, lalu buka <http://localhost:8080>. Secara bawaan web memakai `../medicare.db`; lokasinya bisa diganti lewat variabel lingkungan `MEDICARE_DB` atau `-Dmedicore.db=...`, dan path yang aktif terlihat di `/health`. Rincian ada di `medicare-web/README.md`.
 
-> Sebelum web dipublikasikan: `/api/pasien` mengembalikan data pasien tanpa login sehingga perlu dibatasi, pasang HTTPS dan pembatasan percobaan, bersihkan daftar path `medicare.db.candidates` di `application.properties` (masih berisi lokasi di komputer pengembang), dan jangan unggah `medicare.db` yang berisi data pasien. Modul ini membaca berkas SQLite lokal sehingga tidak bisa dijalankan di hosting statis seperti Vercel.
+> Sebelum web dipublikasikan: `/api/pasien` mengembalikan data pasien tanpa login sehingga perlu dibatasi, pasang HTTPS dan pembatasan percobaan, dan jangan unggah `medicare.db` yang berisi data pasien. Modul ini membaca berkas SQLite lokal sehingga tidak bisa dijalankan di hosting statis seperti Vercel.
 
 ---
 
@@ -404,17 +842,17 @@ Jalankan dengan `run.bat` atau `mvn spring-boot:run` dari folder `medicare-web`,
 ## Keterbatasan
 
 - Prototype lokal: aplikasi desktop berjalan pada satu komputer tanpa sinkronisasi antarperangkat.
-- Belum ada pengujian otomatis (tidak ada folder `src/test`).
+- Pengujian otomatis mencakup black-box, white-box (JUnit 5 untuk `KasirService`), regresi keamanan, tabel 83 test case desktop dan 38 skenario web (lihat `docs/PENGUJIAN.md`); cakupan unit test service/DAO lain masih terbatas.
 - `medicare.db` tidak dienkripsi; data pasien (NIK, nomor HP) bergantung pada keamanan sistem berkas komputer.
 - Akun demo memakai password sederhana; ganti sebelum penggunaan nyata.
 - Efek kaca dibuat dengan lapisan transparan dan gradasi; Swing tidak menyediakan blur latar yang andal.
-- Belum ada installer; dibutuhkan JDK 17 dan lingkungan grafis untuk membangun dan menjalankan.
+- Distribusi tersedia sebagai folder `dist/` (JAR + `lib/` + `jalankan.bat`) dan masih membutuhkan JDK/JRE 17 serta lingkungan grafis; belum ada installer `.exe`/`.msi`.
 - Modul web belum siap dipublikasikan tanpa pengamanan tambahan (lihat catatan di bagian web).
 - Belum ada berkas lisensi sehingga ketentuan pemakaian ulang belum ditentukan.
 
 ### Rencana pengembangan
 
-- Pengujian unit untuk service dan DAO.
+- Menambah cakupan pengujian unit untuk service dan DAO lainnya.
 - Enkripsi penyimpanan data dan pemisahan data demo dari data nyata.
 - Pembatasan akses pada endpoint `/api/pasien` di modul web.
 - Paket installer.

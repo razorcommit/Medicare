@@ -10,7 +10,8 @@ public class Kunjungan implements java.io.Serializable {
         MENUNGGU_PEMERIKSAAN("Menunggu Pemeriksaan"),
         MENUNGGU_APOTEK("Menunggu Apotek"),
         MENUNGGU_PEMBAYARAN("Menunggu Pembayaran"),
-        SELESAI("Selesai");
+        SELESAI("Selesai"),
+        BATAL("Batal");
 
         private final String label;
         Status(String label) { this.label = label; }

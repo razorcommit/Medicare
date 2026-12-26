@@ -42,6 +42,10 @@ public class KasirService {
     }
 
     public Pembayaran bayar(Kunjungan k, MetodeBayar metode, double jumlah) {
+        if (k == null) throw new IllegalArgumentException("Kunjungan tidak ditemukan.");
+        if (metode == null) throw new IllegalArgumentException("Metode pembayaran wajib dipilih.");
+        if (Double.isNaN(jumlah) || Double.isInfinite(jumlah))
+            throw new IllegalArgumentException("Nominal pembayaran tidak valid.");
         if (k.getStatus() != Kunjungan.Status.MENUNGGU_PEMBAYARAN)
             throw new IllegalStateException("Kunjungan tidak sedang menunggu pembayaran.");
         double tagihan = k.getTotalTagihan();
@@ -103,11 +107,29 @@ public class KasirService {
         return "Rp " + NumberFormat.getNumberInstance(new Locale("id", "ID")).format(Math.round(v));
     }
 
-    /** Membatalkan transaksi kasir (Void / Return) dan mengembalikan stok obat ke apotek secara atomik. */
+    public enum ModeBatal {
+        RETUR_OBAT("Retur obat / pasien batal"),
+        KOREKSI_PEMBAYARAN("Koreksi pembayaran");
+        private final String label;
+        ModeBatal(String label) { this.label = label; }
+        @Override public String toString() { return label; }
+    }
+
+    /** Membatalkan transaksi sebagai pembatalan final (retur obat) agar kompatibel dengan pemanggil lama. */
     public void batalkanTransaksi(String kodeTransaksi) {
+        batalkanTransaksi(kodeTransaksi, ModeBatal.RETUR_OBAT);
+    }
+
+    /**
+     * Membatalkan transaksi kasir:
+     * - RETUR_OBAT: status kunjungan menjadi BATAL dan stok obat dikembalikan ke apotek.
+     * - KOREKSI_PEMBAYARAN: status kunjungan kembali MENUNGGU_PEMBAYARAN (pasien membayar ulang), stok tidak diubah.
+     */
+    public void batalkanTransaksi(String kodeTransaksi, ModeBatal mode) {
         if (kodeTransaksi == null || kodeTransaksi.trim().isEmpty()) {
             throw new IllegalArgumentException("Kode transaksi tidak valid.");
         }
+        if (mode == null) throw new IllegalArgumentException("Jenis pembatalan tidak valid.");
         String kode = kodeTransaksi.trim();
 
         // Aturan bisnis: transaksi yang sudah BATAL tidak boleh dibatalkan dua kali.
@@ -119,10 +141,14 @@ public class KasirService {
             }
         }
 
-        // 1. Eksekusi pembatalan atomik dan pengembalian stok di database SQLite via TransaksiDAO
+        boolean kembalikanStok = mode == ModeBatal.RETUR_OBAT;
+        Kunjungan.Status statusBaru = kembalikanStok
+                ? Kunjungan.Status.BATAL : Kunjungan.Status.MENUNGGU_PEMBAYARAN;
+
+        // 1. Eksekusi pembatalan atomik di database SQLite via TransaksiDAO
         if (konteks.menggunakanDatabase()) {
             try {
-                transaksiDAO.batalkanTransaksiAtomik(kode);
+                transaksiDAO.batalkanTransaksiAtomik(kode, kembalikanStok, statusBaru);
             } catch (DataAksesException e) {
                 throw new IllegalStateException("Gagal membatalkan transaksi di database: " + e.getMessage(), e);
             }
@@ -132,9 +158,9 @@ public class KasirService {
         for (Kunjungan k : data.daftarKunjungan) {
             if (k.getPembayaran() != null && k.getPembayaran().getKodeTransaksi().equalsIgnoreCase(kode)) {
                 k.getPembayaran().setStatus("BATAL");
-                k.setStatus(Kunjungan.Status.MENUNGGU_PEMBAYARAN);
-                // Kembalikan stok di memori
-                if (k.getPemeriksaan() != null && k.getPemeriksaan().getResep() != null) {
+                k.setStatus(statusBaru);
+                // Stok hanya dikembalikan bila obat fisik dikembalikan ke apotek (retur).
+                if (kembalikanStok && k.getPemeriksaan() != null && k.getPemeriksaan().getResep() != null) {
                     for (ItemResep item : k.getPemeriksaan().getResep().getItems()) {
                         item.getObat().tambahStok(item.getJumlah());
                     }
@@ -301,6 +327,8 @@ public class KasirService {
     public void eksporLaporanCsv(LocalDate mulai, LocalDate akhir, File berkas) throws IOException {
         validasiPeriode(mulai, akhir);
         List<Kunjungan> data = getRiwayatPeriode(mulai, akhir);
+        if (data.isEmpty())
+            throw new IllegalArgumentException("Tidak ada data transaksi pada periode ini untuk diekspor.");
         StatistikTransaksi ringkasan = getRingkasanPeriode(mulai, akhir);
         try (PrintWriter out = new PrintWriter(new OutputStreamWriter(new FileOutputStream(berkas), StandardCharsets.UTF_8))) {
             out.print('\uFEFF');
@@ -332,6 +360,8 @@ public class KasirService {
     public void eksporLaporanPdf(LocalDate mulai, LocalDate akhir, File berkas) throws IOException {
         validasiPeriode(mulai, akhir);
         List<Kunjungan> data = getRiwayatPeriode(mulai, akhir);
+        if (data.isEmpty())
+            throw new IllegalArgumentException("Tidak ada data transaksi pada periode ini untuk diekspor.");
         StatistikTransaksi ringkasan = getRingkasanPeriode(mulai, akhir);
 
         Font fJudul = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16);

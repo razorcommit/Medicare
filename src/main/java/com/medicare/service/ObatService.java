@@ -94,13 +94,20 @@ public class ObatService {
     /**
      * Menyimpan isian form obat (teks mentah) untuk obat baru maupun yang sudah ada.
      * Pembacaan angka dan seluruh validasi ditangani di Service, bukan di tampilan.
+     * Kolom tambah stok yang dikosongkan berarti tidak menambah stok; angka 0 ditolak.
      */
     public Obat simpanDariForm(Obat dipilih, String nama, String satuan, String batasTeks,
                                String tambahTeks, String hargaTeks) {
         int batas = bacaBulat(batasTeks, "Batas minimal harus berupa angka bulat, mis. 20.");
-        int tambah = tambahTeks == null || tambahTeks.trim().isEmpty()
-                ? 0
-                : bacaBulat(tambahTeks, "Tambah stok harus berupa angka bulat.");
+        String teksTambah = tambahTeks == null ? "" : tambahTeks.trim();
+        int tambah;
+        if (teksTambah.isEmpty()) {
+            tambah = 0;
+        } else {
+            tambah = bacaBulat(teksTambah, "Tambah stok harus berupa angka bulat.");
+            if (tambah < 0) throw new IllegalArgumentException("Tambah stok tidak boleh negatif.");
+            if (tambah == 0) throw new IllegalArgumentException("Tambah stok harus lebih dari 0.");
+        }
         double harga = bacaHarga(hargaTeks);
         if (dipilih == null) return tambahObatBaru(nama, satuan, harga, tambah, batas);
         ubahObat(dipilih, nama, satuan, harga, batas);
@@ -143,7 +150,8 @@ public class ObatService {
     }
 
     private static void cekAngka(double harga, int stokAwal) {
-        if (harga <= 0) throw new IllegalArgumentException("Harga harus lebih dari 0.");
+        if (Double.isNaN(harga) || Double.isInfinite(harga) || harga <= 0)
+            throw new IllegalArgumentException("Harga harus lebih dari 0.");
         if (stokAwal < 0) throw new IllegalArgumentException("Stok awal tidak boleh negatif.");
     }
 
@@ -161,7 +169,9 @@ public class ObatService {
 
     /** Membaca harga dari isian seperti "15.000" atau "1500,50"; nilai harus lebih dari 0. */
     private static double bacaHarga(String teks) {
-        String s = teks == null ? "" : teks.replaceAll("[^0-9.,]", "");
+        String mentah = teks == null ? "" : teks.trim();
+        if (mentah.indexOf('-') >= 0) throw new IllegalArgumentException("Harga tidak boleh negatif.");
+        String s = mentah.replaceAll("[^0-9.,]", "");
         if (s.isEmpty()) throw new IllegalArgumentException("Harga wajib diisi, mis. 1500.");
         if (s.contains(",")) s = s.replace(".", "").replace(",", ".");
         else s = s.replace(".", "");
@@ -200,6 +210,8 @@ public class ObatService {
     }
 
     public void tambahStok(Obat obat, int jumlah) {
+        if (obat == null || !data.daftarObat.contains(obat))
+            throw new IllegalArgumentException("Obat tidak ditemukan.");
         if (jumlah <= 0) throw new IllegalArgumentException("Jumlah harus lebih dari 0.");
         if (konteks.menggunakanDatabase()) {
             try {

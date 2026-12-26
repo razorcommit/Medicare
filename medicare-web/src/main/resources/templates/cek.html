@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Cek Status — MediCare</title>
+    <title>Cek Status - Medicare</title>
     <link rel="stylesheet" th:href="@{/style.css}">
 </head>
 <body>
@@ -20,7 +20,7 @@
             <form class="searchbar" th:action="@{/cek}" method="post">
                 <input type="search" name="kata" th:value="${kata}" required
                        placeholder="NIK 16 digit atau kode tiket (ONL-...)">
-                <button class="btn btn-blue" type="submit">Cari</button>
+                <button class="btn btn-primary" type="submit">Cari</button>
             </form>
         </div>
     </div>

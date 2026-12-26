@@ -102,6 +102,7 @@ public class StokObatPanel extends JPanel implements Refreshable {
         UiUtil.lebar(table, 240, 90, 70, 120, 110, 100);
         table.getTableHeader().setDefaultRenderer(new HeaderStok());
         table.getColumnModel().getColumn(5).setCellRenderer(new LencanaStok());
+        UiUtil.kanan(table, 2, 3, 4);
 
         JScrollPane gulir = new JScrollPane(table);
         gulir.setBorder(BorderFactory.createEmptyBorder());

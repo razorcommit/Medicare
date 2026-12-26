@@ -79,7 +79,6 @@ public class TransaksiDAO {
             }
 
             conn.commit();
-            System.out.println("[TransaksiDAO] Transaksi " + p.getKodeTransaksi() + " berhasil di-commit secara atomik.");
 
         } catch (SQLException ex) {
             if (conn != null) {
@@ -144,7 +143,6 @@ public class TransaksiDAO {
             }
 
             conn.commit();
-            System.out.println("[TransaksiDAO] Penyerahan obat untuk antrean " + k.getNomorAntrean() + " berhasil di-commit.");
 
         } catch (SQLException ex) {
             if (conn != null) {
@@ -168,17 +166,20 @@ public class TransaksiDAO {
 
     /**
      * FITUR PEMBATALAN / PENGEMBALIAN (VOID / RETURN):
-     * Mengubah status transaksi menjadi 'BATAL' dan MENGEMBALIKAN STOK OBAT master secara atomik (commit() & rollback()).
+     * Mengubah status pembayaran menjadi 'BATAL' secara atomik.
+     * Stok obat hanya dikembalikan bila transaksi adalah retur obat; status kunjungan mengikuti jenis pembatalan
+     * (BATAL untuk retur obat, MENUNGGU_PEMBAYARAN untuk koreksi pembayaran).
      */
-    public void batalkanTransaksiAtomik(String kodeTransaksi) {
+    public void batalkanTransaksiAtomik(String kodeTransaksi, boolean kembalikanStok, Kunjungan.Status statusKunjungan) {
         try {
-            batalkanTransaksiAtomikImpl(kodeTransaksi);
+            batalkanTransaksiAtomikImpl(kodeTransaksi, kembalikanStok, statusKunjungan);
         } catch (SQLException e) {
             throw new DataAksesException(e.getMessage(), e);
         }
     }
 
-    private void batalkanTransaksiAtomikImpl(String kodeTransaksi) throws SQLException {
+    private void batalkanTransaksiAtomikImpl(String kodeTransaksi, boolean kembalikanStok,
+                                             Kunjungan.Status statusKunjungan) throws SQLException {
         KoneksiDatabase.inisialisasiSkema();
         Connection conn = null;
         try {
@@ -206,39 +207,40 @@ public class TransaksiDAO {
                 ps.executeUpdate();
             }
 
-            // 3. Kembalikan stok obat master (restock)
-            String sqlItem = """
-                SELECT ri.obat_kode, ri.jumlah 
-                FROM resep_item ri
-                JOIN pemeriksaan pem ON ri.pemeriksaan_id = pem.id
-                WHERE pem.kunjungan_antrean = ?;
-            """;
-            try (PreparedStatement psItem = conn.prepareStatement(sqlItem)) {
-                psItem.setString(1, kunjunganAntrean);
-                try (ResultSet rsItem = psItem.executeQuery()) {
-                    while (rsItem.next()) {
-                        String obatKode = rsItem.getString("obat_kode");
-                        int jumlah = rsItem.getInt("jumlah");
-                        try (PreparedStatement psRestock = conn.prepareStatement("UPDATE obat SET stok = stok + ? WHERE kode = ?")) {
-                            psRestock.setInt(1, jumlah);
-                            psRestock.setString(2, obatKode);
-                            psRestock.executeUpdate();
+            // 3. Kembalikan stok obat master (restock) hanya bila obat benar-benar diretur ke apotek
+            if (kembalikanStok) {
+                String sqlItem = """
+                    SELECT ri.obat_kode, ri.jumlah 
+                    FROM resep_item ri
+                    JOIN pemeriksaan pem ON ri.pemeriksaan_id = pem.id
+                    WHERE pem.kunjungan_antrean = ?;
+                """;
+                try (PreparedStatement psItem = conn.prepareStatement(sqlItem)) {
+                    psItem.setString(1, kunjunganAntrean);
+                    try (ResultSet rsItem = psItem.executeQuery()) {
+                        while (rsItem.next()) {
+                            String obatKode = rsItem.getString("obat_kode");
+                            int jumlah = rsItem.getInt("jumlah");
+                            try (PreparedStatement psRestock = conn.prepareStatement("UPDATE obat SET stok = stok + ? WHERE kode = ?")) {
+                                psRestock.setInt(1, jumlah);
+                                psRestock.setString(2, obatKode);
+                                psRestock.executeUpdate();
+                            }
+                            RiwayatStokDAO.catatDenganStok(conn, obatKode, RiwayatStok.Jenis.RETUR, jumlah,
+                                    "Batal transaksi " + kodeTransaksi);
                         }
-                        RiwayatStokDAO.catatDenganStok(conn, obatKode, RiwayatStok.Jenis.RETUR, jumlah,
-                                "Batal transaksi " + kodeTransaksi);
                     }
                 }
             }
 
-            // 4. Ubah status kunjungan kembali ke MENUNGGU_PEMBAYARAN agar bisa ditindaklanjuti
+            // 4. Ubah status kunjungan sesuai jenis pembatalan
             try (PreparedStatement ps = conn.prepareStatement("UPDATE kunjungan SET status = ? WHERE nomor_antrean = ?")) {
-                ps.setString(1, Kunjungan.Status.MENUNGGU_PEMBAYARAN.name());
+                ps.setString(1, statusKunjungan.name());
                 ps.setString(2, kunjunganAntrean);
                 ps.executeUpdate();
             }
 
             conn.commit();
-            System.out.println("[TransaksiDAO] Transaksi " + kodeTransaksi + " berhasil dibatalkan (VOID) dan stok dikembalikan.");
 
         } catch (SQLException ex) {
             if (conn != null) {

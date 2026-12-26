@@ -62,7 +62,8 @@ public class FinanceService {
                                          String keterangan, double jumlah) {
         if (tanggal == null) throw new IllegalArgumentException("Tanggal pengeluaran wajib diisi.");
         if (kategori == null) throw new IllegalArgumentException("Kategori pengeluaran wajib dipilih.");
-        if (jumlah <= 0) throw new IllegalArgumentException("Jumlah pengeluaran harus lebih dari 0.");
+        if (Double.isNaN(jumlah) || Double.isInfinite(jumlah) || jumlah <= 0)
+            throw new IllegalArgumentException("Jumlah pengeluaran harus lebih dari 0.");
         Pengeluaran p = new Pengeluaran(tanggal, kategori, keterangan == null ? "" : keterangan.trim(), jumlah);
         if (konteks.menggunakanDatabase()) {
             try {

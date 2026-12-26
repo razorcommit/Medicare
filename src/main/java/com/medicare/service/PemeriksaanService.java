@@ -107,17 +107,30 @@ public class PemeriksaanService {
     private static void validasiPemeriksaan(Pemeriksaan p) {
         if (p.getDiagnosis() == null || p.getDiagnosis().trim().isEmpty())
             throw new IllegalArgumentException("Diagnosis wajib diisi.");
-        if (p.getTinggiBadan() <= 0 || p.getBeratBadan() <= 0)
+        if (!Double.isFinite(p.getTinggiBadan()) || !Double.isFinite(p.getBeratBadan())
+                || p.getTinggiBadan() <= 0 || p.getBeratBadan() <= 0)
             throw new IllegalArgumentException("Tinggi dan berat badan harus lebih dari 0.");
         if (p.getTekananDarah() == null || !POLA_TENSI.matcher(p.getTekananDarah().trim()).matches())
             throw new IllegalArgumentException("Tekanan darah format 120/80.");
+        Resep resep = p.getResep();
+        if (resep != null) {
+            for (ItemResep item : resep.getItems()) {
+                if (item == null || item.getObat() == null)
+                    throw new IllegalArgumentException("Item resep tidak lengkap.");
+                if (item.getJumlah() <= 0)
+                    throw new IllegalArgumentException("Jumlah obat harus lebih dari 0.");
+            }
+        }
     }
 
     private static double bacaAngka(String teks, String label) {
         String s = teks == null ? "" : teks.trim().replace(',', '.');
         if (s.isEmpty()) throw new IllegalArgumentException(label + " wajib diisi.");
         try {
-            return Double.parseDouble(s);
+            double nilai = Double.parseDouble(s);
+            if (!Double.isFinite(nilai))
+                throw new IllegalArgumentException(label + " harus berupa angka.");
+            return nilai;
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(label + " harus berupa angka.");
         }

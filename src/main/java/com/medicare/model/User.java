@@ -1,22 +1,17 @@
 package com.medicare.model;
 
+import com.medicare.util.PasswordUtil;
+
 import java.io.Serializable;
-import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
-import java.util.Base64;
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.PBEKeySpec;
 
 /**
  * Akun login. Untuk role DOKTER, akun terhubung ke objek Dokter.
- * Password tidak disimpan sebagai teks biasa, melainkan hash PBKDF2 + salt,
- * karena data akun sekarang ikut tersimpan ke file.
+ * Password tidak disimpan sebagai teks biasa, melainkan hash PBKDF2 + salt
+ * (lihat {@link PasswordUtil}), karena data akun sekarang ikut tersimpan ke file.
  */
 public class User implements Serializable {
     private static final long serialVersionUID = 1L;
-    private static final int ITERASI = 120_000;
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final String username;
     private String salt;
@@ -46,26 +41,13 @@ public class User implements Serializable {
     }
 
     public final void setPassword(String password) {
-        byte[] s = new byte[16];
-        RANDOM.nextBytes(s);
-        this.salt = Base64.getEncoder().encodeToString(s);
-        this.hash = hitung(password, s);
+        this.salt = PasswordUtil.buatSalt();
+        this.hash = PasswordUtil.hash(password, this.salt);
     }
 
     public boolean cocok(String user, String pass) {
         if (!username.equals(user) || pass == null) return false;
-        byte[] s = Base64.getDecoder().decode(salt);
-        return MessageDigest.isEqual(hash.getBytes(), hitung(pass, s).getBytes());
-    }
-
-    private static String hitung(String password, byte[] salt) {
-        try {
-            PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, ITERASI, 256);
-            byte[] h = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
-            return Base64.getEncoder().encodeToString(h);
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Gagal memproses password.", e);
-        }
+        return PasswordUtil.cocok(pass, salt, hash);
     }
 
     public void setNik(String nik) { this.nik = nik; }

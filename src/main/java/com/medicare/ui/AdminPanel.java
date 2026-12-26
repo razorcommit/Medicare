@@ -6,12 +6,16 @@ import com.medicare.service.KlinikService;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /** Admin: pendaftaran pasien, pilih BPJS/Reguler, poli, dokter, dan nomor antrean. */
 public class AdminPanel extends JPanel implements Refreshable {
+    private static final DateTimeFormatter TANGGAL = DateTimeFormatter.ofPattern("dd MMM HH.mm", new Locale("id", "ID"));
+
     private final KlinikService service;
 
     private final JTextField tfNama = new JTextField(18);
@@ -27,7 +31,7 @@ public class AdminPanel extends JPanel implements Refreshable {
     private final JComboBox<Dokter> cbDokter = new JComboBox<>();
 
     private final DefaultTableModel model = UiUtil.model(
-            "No. Antrean", "No. RM", "Nama", "Alamat", "Jenis", "Poli", "Dokter", "Keluhan", "Status");
+            "Tanggal", "No. Antrean", "No. RM", "Nama", "Alamat", "Jenis", "Poli", "Dokter", "Keluhan", "Status");
     private final JTable table = UiUtil.table(model);
     private final JTextField tfCari = UiUtil.kolomCari(26, "Cari nama pasien");
     private final JLabel lbStatistik = UiUtil.label("", 12f, Font.PLAIN, Tema.REDUP);
@@ -53,7 +57,7 @@ public class AdminPanel extends JPanel implements Refreshable {
         });
         muatDokter();
         toggleBpjs();
-        UiUtil.lebar(table, 104, 90, 130, 150, 78, 96, 88, 128, 175);
+        UiUtil.lebar(table, 120, 100, 85, 125, 140, 70, 85, 95, 120, 160);
         for (JComponent f : new JComponent[]{tfNama, tfAlamat, tfHp, tfNik, tfKeluhan, tfBpjs, cbPoli, cbDokter})
             f.setPreferredSize(new Dimension(280, Tema.TINGGI_KONTROL));
         refresh();
@@ -135,7 +139,8 @@ public class AdminPanel extends JPanel implements Refreshable {
         JPanel kanan = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         kanan.setOpaque(false);
         tfCari.setPreferredSize(new Dimension(260, Tema.TINGGI_KONTROL));
-        JButton semua = Tema.sekunder(new JButton("Reset / Semua"));
+        JButton semua = Tema.sekunder(new JButton("Reset"));
+        semua.setToolTipText("Kosongkan pencarian dan tampilkan semua pendaftaran");
         semua.addActionListener(e -> { tfCari.setText(""); refresh(); });
         kanan.add(tfCari);
         kanan.add(semua);
@@ -244,18 +249,19 @@ public class AdminPanel extends JPanel implements Refreshable {
         for (Kunjungan k : data) {
             Pasien p = k.getPasien();
             String alamat = p.getAlamat() == null || p.getAlamat().isBlank() ? "-" : p.getAlamat();
-            baris.add(new Object[]{k.getNomorAntrean(), p.getNoRekamMedis(), p.getNama(), alamat,
+            baris.add(new Object[]{k.getWaktuDaftar().format(TANGGAL),
+                    k.getNomorAntrean(), p.getNoRekamMedis(), p.getNama(), alamat,
                     p.getJenisPasien(), k.getPoli(), k.getDokterPelayan().getNama(), p.getKeluhan(), k.getStatus()});
         }
         if (samaDenganTabel(baris)) return;   // tidak ada perubahan: jangan menyegarkan (hindari kedip)
 
         int terpilih = table.getSelectedRow();
-        Object nomorTerpilih = terpilih < 0 ? null : model.getValueAt(table.convertRowIndexToModel(terpilih), 0);
+        Object nomorTerpilih = terpilih < 0 ? null : model.getValueAt(table.convertRowIndexToModel(terpilih), 1);
         model.setRowCount(0);
         for (Object[] b : baris) model.addRow(b);
         if (nomorTerpilih != null) {
             for (int i = 0; i < model.getRowCount(); i++) {
-                if (nomorTerpilih.equals(model.getValueAt(i, 0))) {
+                if (nomorTerpilih.equals(model.getValueAt(i, 1))) {
                     int v = table.convertRowIndexToView(i);
                     table.setRowSelectionInterval(v, v);
                     break;

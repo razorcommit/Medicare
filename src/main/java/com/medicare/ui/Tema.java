@@ -128,6 +128,20 @@ public final class Tema {
         UIManager.put("OptionPane.border", BorderFactory.createEmptyBorder(16, 18, 4, 18));
         UIManager.put("OptionPane.buttonPadding", 10);
         UIManager.put("OptionPane.isYesLast", Boolean.FALSE);
+        // Tombol standar dialog dan pemilih berkas memakai istilah Indonesia yang seragam.
+        UIManager.put("OptionPane.yesButtonText", "Ya");
+        UIManager.put("OptionPane.noButtonText", "Tidak");
+        UIManager.put("OptionPane.okButtonText", "OK");
+        UIManager.put("OptionPane.cancelButtonText", "Batal");
+        UIManager.put("FileChooser.openButtonText", "Buka");
+        UIManager.put("FileChooser.saveButtonText", "Simpan");
+        UIManager.put("FileChooser.cancelButtonText", "Batal");
+        UIManager.put("FileChooser.openDialogTitleText", "Buka Berkas");
+        UIManager.put("FileChooser.saveDialogTitleText", "Simpan Berkas");
+        UIManager.put("FileChooser.lookInLabelText", "Lokasi:");
+        UIManager.put("FileChooser.fileNameLabelText", "Nama berkas:");
+        UIManager.put("FileChooser.filesOfTypeLabelText", "Jenis berkas:");
+        UIManager.put("FileChooser.acceptAllFileFilterText", "Semua berkas");
         UIManager.put("RadioButton.icon", new IkonPilihan(true));
         UIManager.put("CheckBox.icon", new IkonPilihan(false));
         UIManager.put("RadioButton.focus", new ColorUIResource(SURFACE));

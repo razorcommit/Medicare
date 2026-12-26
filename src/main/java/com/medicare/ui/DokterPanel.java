@@ -232,6 +232,7 @@ public class DokterPanel extends JPanel implements Refreshable {
         resepTable.setRowHeight(34);
         UiUtil.lebar(resepTable, 260, 90, 180, 80);
         resepTable.getColumnModel().getColumn(3).setCellRenderer(new HapusRenderer());
+        UiUtil.kanan(resepTable, 1);
         JScrollPane spResep = UiUtil.gulirTabel(resepTable);
         spResep.setPreferredSize(new Dimension(200, 130));
         g.gridy = 10;

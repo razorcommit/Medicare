@@ -19,6 +19,7 @@ final class EksporPdf {
 
     static void simpan(JComponent induk, String namaBawaan, String judul, List<String> baris) {
         JFileChooser fc = new JFileChooser();
+        UiUtil.rapikanFileChooser(fc);
         fc.setDialogTitle("Ekspor PDF");
         fc.setSelectedFile(new File(namaBawaan));
         fc.setFileFilter(new FileNameExtensionFilter("Dokumen PDF (*.pdf)", "pdf"));

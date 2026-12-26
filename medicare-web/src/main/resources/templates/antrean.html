@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Live Antrean — MediCare</title>
+    <title>Live Antrean - Medicare</title>
     <link rel="stylesheet" th:href="@{/style.css}">
 </head>
 <body>
@@ -39,7 +39,7 @@
             <form method="post" th:action="@{/antrean}" class="searchbar">
                 <input type="search" name="kata" th:value="${kata}" required
                        placeholder="Nomor antrean atau NIK (contoh: U-261214-012)">
-                <button class="btn btn-blue" type="submit">Cari</button>
+                <button class="btn btn-primary" type="submit">Cari</button>
             </form>
 
             <div class="result-box" th:if="${antreanSaya != null}">

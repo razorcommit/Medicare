@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>MediCare — Pendaftaran Pasien Online</title>
+    <title>Medicare - Pendaftaran Pasien Online</title>
     <link rel="stylesheet" th:href="@{/style.css}">
 </head>
 <body>
@@ -12,7 +12,7 @@
 <main class="wrap">
     <section class="hero">
         <div>
-            <p class="eyebrow">Klinik MediCare</p>
+            <p class="eyebrow">Klinik Medicare</p>
             <h1>Daftar berobat tanpa antre di loket.</h1>
             <p class="lead">
                 Isi data dari rumah, nomor rekam medis dan nomor antrean langsung terbit,
@@ -30,7 +30,7 @@
                  th:classappend="${sorotan.nomor == null} ? 'none' : ''"
                  th:text="${sorotan.nomor != null ? sorotan.nomor : '—'}">U-012</div>
             <p class="sub" th:text="|${sorotan.poliLabel} • ${sorotan.menunggu} antrean menunggu|">Poli Umum • 5 antrean menunggu</p>
-            <a th:href="@{/antrean}">Lihat semua antrean &rarr;</a>
+            <a th:href="@{/antrean}">Lihat Semua Antrean &rarr;</a>
         </aside>
     </section>
 
@@ -81,7 +81,7 @@
         <article class="poli-card" th:each="p : ${poliList}">
             <h3 th:text="${p.label}">Poli Anak</h3>
             <div class="price">Rp <b th:text="${#numbers.formatInteger(p.tarif, 0, 'POINT')}">60.000</b></div>
-            <a th:href="@{/daftar(poli=${p.name()})}">Daftar ke poli ini &rarr;</a>
+            <a th:href="@{/daftar(poli=${p.name()})}">Daftar ke Poli Ini &rarr;</a>
         </article>
     </div>
 </main>

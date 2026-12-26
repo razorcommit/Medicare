@@ -99,6 +99,14 @@ public class KlinikService {
     // ---------- Login ----------
     public User login(String username, String password) { return auth.login(username, password); }
 
+    public void logout() { auth.logout(); }
+
+    /** Pengguna yang sedang login (sesi aktif), atau null jika belum login. */
+    public User getPenggunaAktif() { return auth.penggunaAktif(); }
+
+    /** Pengecekan hak akses terpusat di lapisan Service (defense-in-depth). */
+    private void wajibPeran(String aksi, Role... peran) { auth.sesi().wajibPeran(aksi, peran); }
+
     public boolean isUsernameDipakai(String username) { return auth.usernameDipakai(username); }
 
     public void resetPasswordMandiri(String username, String nik, String passwordBaru) {
@@ -118,24 +126,37 @@ public class KlinikService {
 
     public Dokter tambahDokterBaru(String nama, String nik, String noHp, Poli poli, String jadwal,
                                    String username, String password) {
+        wajibPeran("menambah dokter", Role.ADMIN);
         return dokter.tambahDokterBaru(nama, nik, noHp, poli, jadwal, username, password);
     }
 
-    public void resetPasswordDokter(Dokter d, String passwordBaru) { dokter.resetPasswordDokter(d, passwordBaru); }
+    public void resetPasswordDokter(Dokter d, String passwordBaru) {
+        wajibPeran("reset password dokter", Role.ADMIN);
+        dokter.resetPasswordDokter(d, passwordBaru);
+    }
     public void ubahDokter(Dokter d, String nama, String noHp, Poli poli, String jadwal) {
+        wajibPeran("mengubah data dokter", Role.ADMIN);
         dokter.ubahDokter(d, nama, noHp, poli, jadwal);
     }
-    public void hapusDokter(Dokter d) { dokter.hapusDokter(d); }
+    public void hapusDokter(Dokter d) {
+        wajibPeran("menghapus dokter", Role.ADMIN);
+        dokter.hapusDokter(d);
+    }
 
     public PenggantianDokter gantiDokter(Dokter asal, Dokter pengganti, LocalDate tanggal, String alasan) {
+        wajibPeran("mengatur pengganti dokter", Role.ADMIN);
         return dokter.gantiDokter(asal, pengganti, tanggal, alasan);
     }
 
-    public void batalkanPenggantian(PenggantianDokter pg) { dokter.batalkanPenggantian(pg); }
+    public void batalkanPenggantian(PenggantianDokter pg) {
+        wajibPeran("membatalkan penggantian dokter", Role.ADMIN);
+        dokter.batalkanPenggantian(pg);
+    }
 
     // ---------- Pendaftaran ----------
     public Kunjungan daftarPasien(String nama, String nik, String noHp, String alamat, String keluhan,
                                   boolean bpjs, String noBPJS, Poli poli, Dokter d) {
+        wajibPeran("mendaftarkan pasien", Role.ADMIN);
         return pendaftaran.daftarPasien(nama, nik, noHp, alamat, keluhan, bpjs, noBPJS, poli, d);
     }
 
@@ -147,13 +168,20 @@ public class KlinikService {
 
     // ---------- Pemeriksaan (dokter) ----------
     public List<Kunjungan> getAntreanDokter(Dokter d) { return pemeriksaan.getAntreanDokter(d); }
-    public void panggilPasien(Kunjungan k, Dokter d) { pemeriksaan.panggilPasien(k, d); }
-    public void simpanPemeriksaan(Kunjungan k, Pemeriksaan p, Dokter d) { pemeriksaan.simpanPemeriksaan(k, p, d); }
+    public void panggilPasien(Kunjungan k, Dokter d) {
+        wajibPeran("memanggil pasien", Role.DOKTER, Role.ADMIN);
+        pemeriksaan.panggilPasien(k, d);
+    }
+    public void simpanPemeriksaan(Kunjungan k, Pemeriksaan p, Dokter d) {
+        wajibPeran("menyimpan pemeriksaan", Role.DOKTER, Role.ADMIN);
+        pemeriksaan.simpanPemeriksaan(k, p, d);
+    }
 
     /** Simpan pemeriksaan dari input mentah form; validasi dilakukan di Service. */
     public void simpanPemeriksaan(Kunjungan k, String tinggi, String berat, String tensi,
                                   String alergi, String riwayat, String catatan, String diagnosis,
                                   Resep resep, Dokter d) {
+        wajibPeran("menyimpan pemeriksaan", Role.DOKTER, Role.ADMIN);
         pemeriksaan.simpanPemeriksaan(k, tinggi, berat, tensi, alergi, riwayat, catatan, diagnosis, resep, d);
     }
 
@@ -163,39 +191,67 @@ public class KlinikService {
     public List<RiwayatStok> getRiwayatStok(Obat o) { return obat.getRiwayatStok(o); }
 
     public Obat tambahObatBaru(String nama, String satuan, double harga, int stokAwal) {
+        wajibPeran("menambah obat", Role.APOTEKER, Role.ADMIN);
         return obat.tambahObatBaru(nama, satuan, harga, stokAwal);
     }
 
     public Obat tambahObatBaru(String nama, String satuan, double harga, int stokAwal, int batasMinimal) {
+        wajibPeran("menambah obat", Role.APOTEKER, Role.ADMIN);
         return obat.tambahObatBaru(nama, satuan, harga, stokAwal, batasMinimal);
     }
 
     public Obat ubahObat(Obat o, String nama, String satuan, double harga, int batasMinimal) {
+        wajibPeran("mengubah data obat", Role.APOTEKER, Role.ADMIN);
         return obat.ubahObat(o, nama, satuan, harga, batasMinimal);
     }
 
     /** Simpan isian form obat (teks mentah); pembacaan angka & validasi ada di Service. */
     public Obat simpanObatDariForm(Obat dipilih, String nama, String satuan,
                                    String batasTeks, String tambahTeks, String hargaTeks) {
+        wajibPeran("menyimpan data obat", Role.APOTEKER, Role.ADMIN);
         return obat.simpanDariForm(dipilih, nama, satuan, batasTeks, tambahTeks, hargaTeks);
     }
 
-    public void hapusObat(Obat o) { obat.hapusObat(o); }
-    public void tambahStok(Obat o, int jumlah) { obat.tambahStok(o, jumlah); }
-    public void serahkanObat(Kunjungan k, String namaApoteker) { obat.serahkanObat(k, namaApoteker); }
+    public void hapusObat(Obat o) {
+        wajibPeran("menghapus obat", Role.APOTEKER, Role.ADMIN);
+        obat.hapusObat(o);
+    }
+    public void tambahStok(Obat o, int jumlah) {
+        wajibPeran("menambah stok obat", Role.APOTEKER, Role.ADMIN);
+        obat.tambahStok(o, jumlah);
+    }
+    public void serahkanObat(Kunjungan k, String namaApoteker) {
+        wajibPeran("menyerahkan obat", Role.APOTEKER, Role.ADMIN);
+        obat.serahkanObat(k, namaApoteker);
+    }
 
     // ---------- Kasir ----------
-    public Pembayaran bayar(Kunjungan k, MetodeBayar metode, double jumlah) { return kasir.bayar(k, metode, jumlah); }
+    public Pembayaran bayar(Kunjungan k, MetodeBayar metode, double jumlah) {
+        wajibPeran("memproses pembayaran", Role.KASIR, Role.ADMIN);
+        return kasir.bayar(k, metode, jumlah);
+    }
     public String buatStruk(Kunjungan k) { return kasir.buatStruk(k); }
     public static String rupiah(double v) { return KasirService.rupiah(v); }
-    public void batalkanTransaksi(String kodeTransaksi) { kasir.batalkanTransaksi(kodeTransaksi); }
+    public void batalkanTransaksi(String kodeTransaksi) {
+        batalkanTransaksi(kodeTransaksi, KasirService.ModeBatal.RETUR_OBAT);
+    }
+    public void batalkanTransaksi(String kodeTransaksi, KasirService.ModeBatal mode) {
+        wajibPeran("membatalkan transaksi (void)", Role.KASIR, Role.ADMIN);
+        kasir.batalkanTransaksi(kodeTransaksi, mode);
+    }
     public List<Kunjungan> getRiwayatTransaksi() { return kasir.getRiwayatTransaksi(); }
     public List<Kunjungan> cariRiwayat(String kata) { return kasir.cariRiwayat(kata); }
     public void validasiPeriode(java.time.LocalDate mulai, java.time.LocalDate akhir) { kasir.validasiPeriode(mulai, akhir); }
     public List<Kunjungan> getRiwayatPeriode(java.time.LocalDate mulai, java.time.LocalDate akhir) { return kasir.getRiwayatPeriode(mulai, akhir); }
     public StatistikTransaksi getRingkasanPeriode(java.time.LocalDate mulai, java.time.LocalDate akhir) { return kasir.getRingkasanPeriode(mulai, akhir); }
-    public void eksporLaporanCsv(java.time.LocalDate mulai, java.time.LocalDate akhir, java.io.File berkas) throws java.io.IOException { kasir.eksporLaporanCsv(mulai, akhir, berkas); }
-    public void eksporLaporanPdf(java.time.LocalDate mulai, java.time.LocalDate akhir, java.io.File berkas) throws java.io.IOException { kasir.eksporLaporanPdf(mulai, akhir, berkas); }
+    public void eksporLaporanCsv(java.time.LocalDate mulai, java.time.LocalDate akhir, java.io.File berkas) throws java.io.IOException {
+        wajibPeran("mengekspor laporan CSV", Role.KASIR, Role.FINANCE, Role.ADMIN);
+        kasir.eksporLaporanCsv(mulai, akhir, berkas);
+    }
+    public void eksporLaporanPdf(java.time.LocalDate mulai, java.time.LocalDate akhir, java.io.File berkas) throws java.io.IOException {
+        wajibPeran("mengekspor laporan PDF", Role.KASIR, Role.FINANCE, Role.ADMIN);
+        kasir.eksporLaporanPdf(mulai, akhir, berkas);
+    }
     public StatistikTransaksi getStatistikTransaksi() { return kasir.getStatistikTransaksi(); }
     public StatistikKlinik getStatistikKlinik() { return kasir.getStatistikKlinik(); }
     public LabaRugiData getLaporanLabaRugi() { return kasir.getLaporanLabaRugi(); }
@@ -207,11 +263,13 @@ public class KlinikService {
     }
     public Pengeluaran tambahPengeluaran(LocalDate tanggal, KategoriPengeluaran kategori,
                                          String keterangan, double jumlah) {
+        wajibPeran("mencatat pengeluaran", Role.FINANCE, Role.ADMIN);
         return finance.tambahPengeluaran(tanggal, kategori, keterangan, jumlah);
     }
     /** Simpan pengeluaran dari isian teks form; pembacaan nominal ada di Service. */
     public Pengeluaran tambahPengeluaran(LocalDate tanggal, KategoriPengeluaran kategori,
                                          String keterangan, String jumlahTeks) {
+        wajibPeran("mencatat pengeluaran", Role.FINANCE, Role.ADMIN);
         return finance.tambahPengeluaran(tanggal, kategori, keterangan, jumlahTeks);
     }
     /** Membaca nominal rupiah dari isian teks bebas. */

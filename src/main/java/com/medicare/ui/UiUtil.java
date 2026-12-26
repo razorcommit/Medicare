@@ -271,8 +271,13 @@ final class UiUtil {
     }
 
     private static final class Header extends DefaultTableCellRenderer {
+        private final int perataan;
+        Header() { this(SwingConstants.LEADING); }
+        Header(int perataan) { this.perataan = perataan; }
+
         @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean foc, int r, int c) {
             super.getTableCellRendererComponent(t, v, false, false, r, c);
+            setHorizontalAlignment(perataan);
             setText(v == null ? "" : v.toString());
             setFont(Tema.font(Font.BOLD, 12f));
             setForeground(Tema.REDUP);
@@ -306,13 +311,45 @@ final class UiUtil {
         };
     }
 
-    /** Angka pada kolom tabel rata kanan (tagihan, total, jumlah). */
+    /** Angka pada kolom tabel rata kanan, termasuk judul kolomnya (tagihan, total, jumlah, stok, harga). */
     static void kanan(JTable t, int... kolom) {
+        rata(t, SwingConstants.RIGHT, kolom);
+        for (int k : kolom)
+            if (k < t.getColumnCount())
+                t.getColumnModel().getColumn(k).setHeaderRenderer(new Header(SwingConstants.RIGHT));
+    }
+
+    /**
+     * Memberi teks pada tombol toolbar JFileChooser (Naik / Home / Folder Baru), karena tema tombol
+     * kustom di aplikasi ini hanya menggambar teks sehingga tombol berikon tampil kosong.
+     */
+    static void rapikanFileChooser(JFileChooser fc) {
+        for (Component c : fc.getComponents()) beriTeksTombolFileChooser(c);
+    }
+
+    private static void beriTeksTombolFileChooser(Component c) {
+        if (c instanceof JButton b) {
+            String tip = b.getToolTipText();
+            if ("Up One Level".equals(tip)) {
+                b.setText("Naik");
+                b.setToolTipText("Naik satu folder");
+            } else if ("Home".equals(tip)) {
+                b.setText("Home");
+                b.setToolTipText("Buka folder Home");
+            } else if ("Create New Folder".equals(tip)) {
+                b.setText("Folder Baru");
+                b.setToolTipText("Buat folder baru");
+            }
+        }
+        if (c instanceof Container k) for (Component anak : k.getComponents()) beriTeksTombolFileChooser(anak);
+    }
+
+    private static void rata(JTable t, int perataan, int... kolom) {
         DefaultTableCellRenderer r = new DefaultTableCellRenderer() {
             @Override public Component getTableCellRendererComponent(JTable tabel, Object v, boolean sel,
                                                                      boolean fokus, int baris, int k) {
                 super.getTableCellRendererComponent(tabel, v, sel, false, baris, k);
-                setHorizontalAlignment(SwingConstants.RIGHT);
+                setHorizontalAlignment(perataan);
                 setBorder(new EmptyBorder(0, 12, 0, 12));
                 setForeground(Tema.TEKS);
                 setBackground(sel ? Tema.UTAMA_LEMBUT : Tema.TABEL);
@@ -413,6 +450,10 @@ final class UiUtil {
                     g2.setColor(Tema.UTAMA);
                     g2.fill(pil);
                     g2.setColor(Color.WHITE);
+                } else if (status == Kunjungan.Status.BATAL) {
+                    g2.setColor(Tema.BAHAYA);
+                    g2.setStroke(new BasicStroke(1.5f));
+                    g2.draw(pil);
                 } else {
                     g2.setColor(Tema.UTAMA);
                     g2.setStroke(new BasicStroke(1.5f));
