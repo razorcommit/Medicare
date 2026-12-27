@@ -24,7 +24,7 @@ public class FinanceRiwayatPanel extends JPanel implements Refreshable {
     private final KolomTanggal dari = new KolomTanggal("dd/mm/yyyy");
     private final KolomTanggal sampai = new KolomTanggal("dd/mm/yyyy");
     private final DefaultTableModel model = UiUtil.model(
-            "Tanggal", "No. Antrean", "Pasien", "Poli", "Jenis", "Kasir", "Total", "Status");
+            "Tanggal", "No. Antrean", "Pasien", "Alamat", "Poli", "Jenis", "Kasir", "Total", "Status");
     private final JTable table = UiUtil.table(model);
     private final JLabel lblJumlah = new JLabel("0");
     private final JLabel lblTotal = new JLabel("Rp 0");
@@ -75,7 +75,7 @@ public class FinanceRiwayatPanel extends JPanel implements Refreshable {
         tfCari.setPreferredSize(new Dimension(240, Tema.TINGGI_KONTROL));
         dari.setPreferredSize(new Dimension(132, Tema.TINGGI_KONTROL));
         sampai.setPreferredSize(new Dimension(132, Tema.TINGGI_KONTROL));
-        JButton ekspor = Tema.sekunder(new JButton("Ekspor"));
+        JButton ekspor = Tema.sekunder(new JButton("Ekspor PDF"));
         ekspor.addActionListener(e -> ekspor());
         kanan.add(tfCari);
         kanan.add(dari);
@@ -108,9 +108,9 @@ public class FinanceRiwayatPanel extends JPanel implements Refreshable {
 
     private JComponent buatTabel() {
         table.setRowHeight(40);
-        UiUtil.lebar(table, 120, 110, 210, 140, 100, 130, 130, 90);
-        table.getColumnModel().getColumn(4).setCellRenderer(UiUtil.lencana());
-        UiUtil.kanan(table, 6);
+        UiUtil.lebar(table, 120, 105, 170, 190, 120, 100, 110, 130, 90);
+        table.getColumnModel().getColumn(5).setCellRenderer(UiUtil.lencana());
+        UiUtil.kanan(table, 7);
         return UiUtil.gulirTabel(table);
     }
 
@@ -146,10 +146,13 @@ public class FinanceRiwayatPanel extends JPanel implements Refreshable {
         for (Kunjungan k : dataSaatIni) {
             Pembayaran p = k.getPembayaran();
             if (p == null) continue;
+            String alamat = k.getPasien().getAlamat();
+            if (alamat == null || alamat.isBlank()) alamat = "-";
             model.addRow(new Object[]{
                     p.getWaktu().format(TANGGAL),
                     k.getNomorAntrean(),
                     k.getPasien().getNama(),
+                    alamat,
                     k.getPoli().getLabel(),
                     k.getPasien().getJenisPasien(),
                     "Kasir Klinik",

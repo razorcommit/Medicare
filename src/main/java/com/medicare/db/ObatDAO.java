@@ -134,10 +134,16 @@ public class ObatDAO {
         }
     }
 
-    /** Menghapus obat dari persediaan. Riwayat stoknya tetap disimpan sebagai arsip. */
+    /**
+     * Menghapus obat dari persediaan. Riwayat stok dan resep lama tetap disimpan sebagai arsip.
+     * Foreign key SQLite akan menolak DELETE selama masih ada riwayat yang menunjuk kode obat,
+     * jadi pengecekan foreign key dimatikan khusus pada koneksi ini (skema dan data lama tidak diubah).
+     */
     public void hapus(String kode) {
         try (Connection conn = KoneksiDatabase.getConnection();
+             Statement st = conn.createStatement();
              PreparedStatement ps = conn.prepareStatement("DELETE FROM obat WHERE kode = ?")) {
+            st.execute("PRAGMA foreign_keys = OFF;");
             ps.setString(1, kode);
             ps.executeUpdate();
         } catch (SQLException e) {

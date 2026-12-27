@@ -2,7 +2,7 @@
 <html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>MediCare</title>
+    <title>Medicare</title>
 </head>
 <body>
 
@@ -10,12 +10,11 @@
 <header class="topbar" th:fragment="topbar(active)">
     <div class="topbar-inner">
         <a class="brand" th:href="@{/}">
-            <span class="logo">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M12 4v16M4 12h16" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
-                </svg>
+            <img class="brand-icon" th:src="@{/img/logo_ikon.png}" alt="" width="57" height="46">
+            <span class="brand-text">
+                <img class="brand-kata" th:src="@{/img/logo_kata.png}" alt="Medicare" height="22">
+                <span class="brand-sub">Sistem Informasi Manajemen Klinik</span>
             </span>
-            MediCare
         </a>
         <nav class="nav">
             <a th:href="@{/}" th:classappend="${active == 'beranda'} ? 'active' : ''">Beranda</a>
@@ -28,7 +27,7 @@
 </header>
 
 <footer th:fragment="footer">
-    <div>MediCare &middot; Sistem Informasi Manajemen Klinik</div>
+    <div>Medicare &middot; Sistem Informasi Manajemen Klinik</div>
 </footer>
 
 </body>

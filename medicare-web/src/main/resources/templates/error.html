@@ -3,17 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Terjadi Kesalahan — MediCare</title>
+    <title>Terjadi Kesalahan - Medicare</title>
     <link rel="stylesheet" th:href="@{/style.css}">
 </head>
 <body>
 <header th:replace="~{fragments :: topbar('')}"></header>
 
 <main class="wrap">
-    <div class="empty" style="max-width:560px;margin:20px auto 0">
-        <h1 style="margin:0 0 8px;font-size:22px" th:text="${status} ?: 'Terjadi kesalahan'">Terjadi kesalahan</h1>
-        <p style="margin:0 0 20px" th:text="${message} ?: 'Silakan coba lagi.'">Silakan coba lagi.</p>
-        <a class="btn btn-blue" th:href="@{/}">Kembali ke Beranda</a>
+    <div class="empty error-box">
+        <h1 th:text="${status == 404 ? 'Halaman tidak ditemukan' : (status == 500 ? 'Terjadi kesalahan pada server' : 'Terjadi kesalahan')}">Terjadi kesalahan</h1>
+        <p th:text="${status == 404
+                ? 'Halaman yang Anda cari tidak tersedia atau sudah dipindahkan. Periksa kembali alamatnya atau kembali ke beranda.'
+                : 'Permintaan Anda belum dapat diproses. Silakan coba lagi beberapa saat lagi; bila masih gagal, hubungi petugas klinik.'}">
+            Silakan coba lagi.
+        </p>
+        <a class="btn btn-primary" th:href="@{/}">Kembali ke Beranda</a>
     </div>
 </main>
 

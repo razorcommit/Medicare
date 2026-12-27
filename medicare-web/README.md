@@ -63,40 +63,37 @@ Buka <http://localhost:8080>.
 
 ## Mengatur path database (PENTING)
 
-Secara default web memakai mode **otomatis**: ia mencari file `medicare.db` pada daftar
-kandidat di `src/main/resources/application.properties`, lalu memilih yang **paling
-terakhir diubah**.
+Secara default web memakai file `../medicare.db` relatif terhadap folder tempat web
+dijalankan (jika dijalankan dari folder `medicare-web`, itu berarti `medicare.db` di
+folder proyek), atau path dari environment variable `MEDICARE_DB` bila diisi.
 
 ```properties
-medicare.db.path=${MEDICARE_DB:}
-medicare.db.candidates=D:/PBO/file pro/Medicare-main_update_v2/Medicare-main/medicare.db,D:/MK PBO/Medicare_Update/medicare.db,${user.home}/.medicore/medicare.db,medicare.db
+medicare.db.path=${MEDICARE_DB:../medicare.db}
+medicare.db.candidates=${user.home}/.medicore/medicare.db,medicare.db
 ```
 
-Ini penting karena di komputer ini ada beberapa salinan proyek. File yang terakhir
-dipakai desktop akan otomatis dipilih. Path yang sedang aktif bisa dilihat di
-<http://localhost:8080/health> atau di log saat aplikasi start:
-
-```
-Database SQLite yang dipakai: D:\...\medicare.db  (dipilih otomatis: file medicare.db terbaru)
-```
+Daftar `medicare.db.candidates` hanya dipakai bila `medicare.db.path` dikosongkan (mode
+**otomatis**): web memilih file `medicare.db` yang **paling terakhir diubah** dari daftar
+tersebut. Path yang sedang aktif bisa dilihat di <http://localhost:8080/health> atau di log
+saat aplikasi start.
 
 Kalau ingin **mengunci** ke satu file tertentu (paling aman untuk presentasi), isi
 salah satu:
 
 ```bat
-set "MEDICARE_DB=D:\PBO\file pro\Medicare-main_update_v2\Medicare-main\medicare.db"
+set "MEDICARE_DB=D:\PBO\Projek UAS\Medicare_1.0\medicare.db"
 ```
 
 atau ubah `medicare.db.path` di `application.properties`:
 
 ```properties
-medicare.db.path=D:/PBO/file pro/Medicare-main_update_v2/Medicare-main/medicare.db
+medicare.db.path=D:/PBO/Projek UAS/Medicare_1.0/medicare.db
 ```
 
 atau lewat JVM argument (sama seperti desktop):
 
 ```bat
-mvn spring-boot:run -Dspring-boot.run.jvmArguments="-Dmedicore.db=D:/PBO/file pro/Medicare-main_update_v2/Medicare-main/medicare.db"
+mvn spring-boot:run -Dspring-boot.run.jvmArguments="-Dmedicore.db=D:/PBO/Projek UAS/Medicare_1.0/medicare.db"
 ```
 
 Kalau path salah, aplikasi **sengaja gagal start** dengan pesan jelas — supaya tidak

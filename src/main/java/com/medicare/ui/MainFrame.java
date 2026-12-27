@@ -109,6 +109,7 @@ public class MainFrame extends JFrame {
 
         JButton logout = Tema.sekunder(new JButton("Logout"));
         logout.addActionListener(e -> {
+            service.logout();
             new LoginFrame(service).setVisible(true);
             dispose();
         });
@@ -116,8 +117,7 @@ public class MainFrame extends JFrame {
         muatUlang.setToolTipText("Ambil data terbaru dari database (mis. pendaftaran dari web)");
         muatUlang.addActionListener(e -> {
             if (!service.muatUlang()) {
-                JOptionPane.showMessageDialog(this, "Tidak ada data yang bisa dimuat.",
-                        "Muat Ulang", JOptionPane.WARNING_MESSAGE);
+                UiUtil.warn(this, "Tidak ada data yang bisa dimuat.");
                 return;
             }
             Refreshable r = UiUtil.cariRefreshable(tabs.getSelectedComponent());

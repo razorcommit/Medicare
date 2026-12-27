@@ -214,7 +214,7 @@ public class JadwalDokterPanel extends JPanel implements Refreshable {
         int ok = JOptionPane.showConfirmDialog(this,
                 "Batalkan penggantian " + target.getDokterAsal().getNama() + " oleh "
                         + target.getDokterPengganti().getNama() + " pada " + tgl.format(FORMAT) + "?",
-                "Konfirmasi", JOptionPane.YES_NO_OPTION);
+                "Batalkan Pengganti Dokter", JOptionPane.YES_NO_OPTION);
         if (ok != JOptionPane.YES_OPTION) return;
         service.batalkanPenggantian(target);
         tfAlasan.setText("");

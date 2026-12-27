@@ -20,7 +20,7 @@ import java.util.List;
 
 /** Kasir: riwayat transaksi yang diterima, dengan pencarian, filter tanggal, ringkasan, dan cetak ulang struk. */
 public class RiwayatPanel extends JPanel implements Refreshable {
-    private static final DateTimeFormatter JAM = DateTimeFormatter.ofPattern("HH.mm");
+    private static final DateTimeFormatter TANGGAL = DateTimeFormatter.ofPattern("dd MMM HH.mm", new Locale("id", "ID"));
 
     private final KlinikService service;
     private final JTextField tfCari = UiUtil.kolomCari(26, "Cari nama atau No. RM");
@@ -29,7 +29,7 @@ public class RiwayatPanel extends JPanel implements Refreshable {
     private LocalDate filterMulai;   // null = tampilkan semua tanggal
     private LocalDate filterAkhir;
     private final DefaultTableModel model = UiUtil.model(
-            "Waktu", "No. Antrean", "Pasien", "Poli", "Jenis", "Total", "Cetak ulang", "Status");
+            "Tanggal", "No. Antrean", "Pasien", "Alamat", "Poli", "Jenis", "Total", "Cetak ulang", "Status");
     private final JTable table = UiUtil.table(model);
     private final JLabel lblJumlah = new JLabel("0");
     private final JLabel lblTotal = new JLabel("Rp 0");
@@ -76,7 +76,7 @@ public class RiwayatPanel extends JPanel implements Refreshable {
     private JComponent buatKepala() {
         JPanel kepala = new JPanel(new BorderLayout(0, 10));
         kepala.setOpaque(false);
-        kepala.add(UiUtil.judul("Riwayat Transaksi Saya"), BorderLayout.NORTH);
+        kepala.add(UiUtil.judul("Riwayat Transaksi"), BorderLayout.NORTH);
 
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         toolbar.setOpaque(false);
@@ -86,7 +86,8 @@ public class RiwayatPanel extends JPanel implements Refreshable {
 
         JButton btnFilter = new JButton("Filter");
         btnFilter.addActionListener(e -> terapkanFilter());
-        JButton btnSemua = Tema.sekunder(new JButton("Semua"));
+        JButton btnSemua = Tema.sekunder(new JButton("Reset"));
+        btnSemua.setToolTipText("Kosongkan pencarian dan filter tanggal");
         btnSemua.addActionListener(e -> {
             tfCari.setText("");
             txtTglMulai.setText("");
@@ -148,8 +149,13 @@ public class RiwayatPanel extends JPanel implements Refreshable {
     private void ekspor(boolean csv) {
         LocalDate[] periode = bacaPeriode();
         if (periode == null) return;
+        if (service.getRiwayatPeriode(periode[0], periode[1]).isEmpty()) {
+            UiUtil.warn(this, "Tidak ada data transaksi pada periode ini untuk diekspor.");
+            return;
+        }
         String ext = csv ? "csv" : "pdf";
         JFileChooser fc = new JFileChooser();
+        UiUtil.rapikanFileChooser(fc);
         fc.setDialogTitle(csv ? "Ekspor CSV" : "Ekspor PDF");
         fc.setSelectedFile(new File("laporan-kasir-" + periode[0] + "_sd_" + periode[1] + "." + ext));
         fc.setFileFilter(new FileNameExtensionFilter(csv ? "Berkas CSV (*.csv)" : "Dokumen PDF (*.pdf)", ext));
@@ -189,15 +195,15 @@ public class RiwayatPanel extends JPanel implements Refreshable {
 
     private JComponent buatTabel() {
         table.setRowHeight(40);
-        UiUtil.lebar(table, 90, 120, 220, 150, 110, 150, 130, 90);
-        table.getColumnModel().getColumn(4).setCellRenderer(UiUtil.lencana());
-        UiUtil.kanan(table, 5);
-        table.getColumnModel().getColumn(6).setCellRenderer(new TautanRenderer());
+        UiUtil.lebar(table, 120, 100, 170, 190, 125, 85, 130, 110, 90);
+        table.getColumnModel().getColumn(5).setCellRenderer(UiUtil.lencana());
+        UiUtil.kanan(table, 6);
+        table.getColumnModel().getColumn(7).setCellRenderer(new TautanRenderer());
         table.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
                 int row = table.rowAtPoint(e.getPoint());
                 int col = table.columnAtPoint(e.getPoint());
-                if (row >= 0 && col == 6 && row < dataSaatIni.size()) cetakUlang(dataSaatIni.get(row));
+                if (row >= 0 && col == 7 && row < dataSaatIni.size()) cetakUlang(dataSaatIni.get(row));
             }
 
             @Override public void mousePressed(MouseEvent e) { mungkinMenu(e); }
@@ -251,19 +257,33 @@ public class RiwayatPanel extends JPanel implements Refreshable {
             UiUtil.warn(this, "Transaksi " + p.getKodeTransaksi() + " sudah berstatus BATAL sebelumnya.");
             return;
         }
-        int konfirmasi = JOptionPane.showConfirmDialog(this,
+        Object[] opsi = {"Retur obat / pasien batal", "Koreksi pembayaran", "Tutup"};
+        int pilihan = JOptionPane.showOptionDialog(this,
                 "Batalkan transaksi " + p.getKodeTransaksi() + " atas nama pasien " + k.getPasien().getNama() + "?\n"
                         + "Total tagihan: " + KlinikService.rupiah(p.getTagihan()) + "\n\n"
-                        + "Perhatian: stok obat pada resep ini akan otomatis dikembalikan ke apotek.",
-                "Konfirmasi Void Transaksi", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (konfirmasi != JOptionPane.YES_OPTION) return;
-        try {
-            service.batalkanTransaksi(p.getKodeTransaksi());
-            UiUtil.info(this, "Transaksi " + p.getKodeTransaksi() + " berhasil dibatalkan (VOID).\n"
-                    + "Stok obat telah dikembalikan ke persediaan apotek.");
-            refresh();
-        } catch (Exception ex) {
-            UiUtil.warn(this, "Gagal membatalkan transaksi: " + ex.getMessage());
+                        + "• Retur obat / pasien batal: stok obat dikembalikan ke apotek dan transaksi ditutup sebagai BATAL.\n"
+                        + "Pilih ini hanya bila obat fisik sudah dikembalikan ke apotek.\n\n"
+                        + "• Koreksi pembayaran: stok obat tidak diubah; pasien kembali ke daftar Pembayaran kasir untuk membayar ulang.",
+                "Batalkan Transaksi", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, opsi, opsi[2]);
+        if (pilihan == 0) {
+            try {
+                service.batalkanTransaksi(p.getKodeTransaksi(), com.medicare.service.KasirService.ModeBatal.RETUR_OBAT);
+                UiUtil.info(this, "Transaksi " + p.getKodeTransaksi() + " berhasil dibatalkan (BATAL).\n"
+                        + "Stok obat telah dikembalikan ke persediaan apotek.");
+                refresh();
+            } catch (Exception ex) {
+                UiUtil.warn(this, "Gagal membatalkan transaksi: " + ex.getMessage());
+            }
+        } else if (pilihan == 1) {
+            try {
+                service.batalkanTransaksi(p.getKodeTransaksi(), com.medicare.service.KasirService.ModeBatal.KOREKSI_PEMBAYARAN);
+                UiUtil.info(this, "Pembayaran transaksi " + p.getKodeTransaksi() + " dibatalkan untuk dikoreksi.\n"
+                        + "Stok obat tidak diubah. Pasien kembali ke daftar Pembayaran kasir untuk membayar ulang.");
+                refresh();
+            } catch (Exception ex) {
+                UiUtil.warn(this, "Gagal membatalkan pembayaran: " + ex.getMessage());
+            }
         }
     }
 
@@ -288,12 +308,15 @@ public class RiwayatPanel extends JPanel implements Refreshable {
         for (Kunjungan k : dataSaatIni) {
             Pembayaran p = k.getPembayaran();
             if (p == null) continue;
+            Pasien ps = k.getPasien();
+            String alamat = ps.getAlamat() == null || ps.getAlamat().isBlank() ? "-" : ps.getAlamat();
             model.addRow(new Object[]{
-                    p.getWaktu().format(JAM),
+                    p.getWaktu().format(TANGGAL),
                     k.getNomorAntrean(),
-                    k.getPasien().getNama(),
+                    ps.getNama(),
+                    alamat,
                     k.getPoli().getLabel(),
-                    k.getPasien().getJenisPasien(),
+                    ps.getJenisPasien(),
                     KlinikService.rupiah(p.getTagihan()),
                     "Cetak ulang",
                     p.isBatal() ? "BATAL" : "SUKSES"

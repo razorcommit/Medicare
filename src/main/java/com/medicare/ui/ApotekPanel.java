@@ -74,6 +74,7 @@ public class ApotekPanel extends JPanel implements Refreshable {
         table.setRowHeight(42);
         UiUtil.lebar(table, 120, 145, 130, 90, 155);
         table.getColumnModel().getColumn(4).setCellRenderer(UiUtil.lencana());
+        UiUtil.kanan(table, 3);
         JScrollPane sp = UiUtil.gulirTabel(table);
         sp.setPreferredSize(new Dimension(300, 360));
         isi.add(sp, BorderLayout.CENTER);
@@ -114,6 +115,7 @@ public class ApotekPanel extends JPanel implements Refreshable {
         resepTable.setRowHeight(38);
         UiUtil.lebar(resepTable, 280, 90, 190, 110);
         resepTable.getColumnModel().getColumn(3).setCellRenderer(UiUtil.lencana());
+        UiUtil.kanan(resepTable, 1);
         JScrollPane sp = UiUtil.gulirTabel(resepTable);
         sp.setPreferredSize(new Dimension(300, 210));
         isi.add(sp, BorderLayout.CENTER);

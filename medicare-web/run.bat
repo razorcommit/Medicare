@@ -16,8 +16,9 @@ if not exist "%MVN%" (
 )
 
 REM Opsional: kunci path database lewat environment variable.
-REM Tanpa baris ini, web memilih otomatis file medicare.db yang paling baru diubah.
-REM set "MEDICARE_DB=D:\PBO\file pro\Medicare-main_update_v2\Medicare-main\medicare.db"
+REM Tanpa baris ini, web memakai ../medicare.db (relatif folder medicare-web) atau
+REM mode otomatis bila medicare.db.path di application.properties dikosongkan.
+REM set "MEDICARE_DB=D:\PBO\Projek UAS\Medicare_1.0\medicare.db"
 
 call "%MVN%" spring-boot:run
 pause

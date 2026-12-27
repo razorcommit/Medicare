@@ -5,10 +5,14 @@ final class Uang {
     private Uang() {}
 
     static double baca(String teks) {
-        String angka = teks == null ? "" : teks.replaceAll("[^0-9]", "");
+        String asli = teks == null ? "" : teks.trim();
+        // Tanda minus dipertahankan agar nominal negatif ditolak aturan bisnis, bukan berubah jadi positif.
+        boolean negatif = asli.indexOf('-') >= 0;
+        String angka = asli.replaceAll("[^0-9]", "");
         if (angka.isEmpty()) return 0;
         try {
-            return Double.parseDouble(angka);
+            double nilai = Double.parseDouble(angka);
+            return negatif ? -nilai : nilai;
         } catch (NumberFormatException e) {
             return 0;
         }

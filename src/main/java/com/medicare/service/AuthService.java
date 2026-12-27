@@ -22,6 +22,7 @@ public class AuthService {
     private final KonteksKlinik konteks;
     private final DataKlinik data;
     private final UserDAO userDAO = new UserDAO();
+    private final UserSession sesi = new UserSession();
     private final Map<String, PercobaanReset> percobaanReset = new HashMap<>();
 
     AuthService(KonteksKlinik konteks) {
@@ -30,8 +31,28 @@ public class AuthService {
     }
 
     public User login(String username, String password) {
-        for (User u : data.daftarUser) if (u.cocok(username, password)) return u;
+        for (User u : data.daftarUser) {
+            if (u.cocok(username, password)) {
+                sesi.masuk(u);
+                return u;
+            }
+        }
+        sesi.keluar();
         return null;
+    }
+
+    /** Menutup sesi aktif saat pengguna logout. */
+    public void logout() {
+        sesi.keluar();
+    }
+
+    /** Pengguna yang sedang login, atau null bila belum ada sesi. */
+    public User penggunaAktif() {
+        return sesi.getPenggunaAktif();
+    }
+
+    UserSession sesi() {
+        return sesi;
     }
 
     public boolean usernameDipakai(String username) {
